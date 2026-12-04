@@ -325,6 +325,7 @@
   .badge.amber    { background: #fef3c7; color: #b45309; }
   .badge.purple   { background: #f3e8ff; color: #7c3aed; }
   .badge.teal     { background: #ccfbf1; color: #0f766e; }
+  .badge.orange   { background: #ffedd5; color: #c2410c; }
 
   /* Pct cell */
   .pct-cell { display: flex; align-items: center; gap: 8px; min-width: 110px; }
@@ -3049,7 +3050,7 @@
       <div class="kpi-icon">📁</div>
       <div class="kpi-label">סה"כ פרויקטים</div>
       <div class="kpi-value">5</div>
-      <div class="kpi-sub">3 בטיוטה · 0 בחתימות · 1 הושלם · 1 רוב דרוש</div>
+      <div class="kpi-sub">3 בטיוטה · 0 בחתימות · 1 הושלם · 0 בביצוע · 1 רוב דרוש</div>
     </div>
     <div class="kpi k-blue">
       <div class="kpi-icon">🏢</div>
@@ -3136,6 +3137,10 @@
               <div class="donut-legend-left"><div class="donut-dot" style="background:#0d9488"></div>רוב דרוש</div>
               <div class="donut-count">1</div>
             </div>
+            <div class="donut-legend-item">
+              <div class="donut-legend-left"><div class="donut-dot" style="background:#ea580c"></div>בביצוע</div>
+              <div class="donut-count">0</div>
+            </div>
           </div>
         </div>
       </div>
@@ -3152,6 +3157,7 @@
         <button class="filter-btn" data-filter="בטיוטת חוזה" onclick="filterTable('בטיוטת חוזה',this)">בטיוטת חוזה</button>
         <button class="filter-btn" data-filter="בחתימות חוזה" onclick="filterTable('בחתימות חוזה',this)">בחתימות חוזה</button>
         <button class="filter-btn" data-filter="הושלם" onclick="filterTable('הושלם',this)">הושלם</button>
+        <button class="filter-btn" data-filter="בביצוע" onclick="filterTable('בביצוע',this)">בביצוע</button>
         <button class="filter-btn" data-filter="רוב דרוש – טיפול בסרבנים" onclick="filterTable('רוב דרוש – טיפול בסרבנים',this)">רוב דרוש</button>
         <select id="mobileSort" class="mobile-sort" aria-label="מיון" onchange="sortCol=null; if(this.value){ sortTable(this.value); if(['pct','units','signed','newUnits'].includes(this.value)) sortTable(this.value); } else renderTable(currentFilter());">
           <option value="">מיון: ברירת מחדל</option>
@@ -4175,11 +4181,11 @@ function addNegProject() {
 
 const TYPES    = ['תמ"א 38/2','פינוי-בינוי'];
 const STAGES   = ['פגישות ראשוניות','פגישות אישיות','טיוטת חוזה','לפני חתימה','בחתימות חוזה','חתום','ערר / סכסוך'];
-const STATUSES = ['בטיוטת חוזה','בחתימות חוזה','הושלם','רוב דרוש – טיפול בסרבנים','עצור'];
+const STATUSES = ['בטיוטת חוזה','בחתימות חוזה','הושלם','בביצוע','רוב דרוש – טיפול בסרבנים','עצור'];
 const URGENCIES= ['גבוהה','בינונית','נמוכה'];
 
-const STATUS_CFG  = {"הושלם":{cls:"green",icon:"✓"},"בטיוטת חוזה":{cls:"blue",icon:"📝"},"בחתימות חוזה":{cls:"purple",icon:"✍️"},"רוב דרוש – טיפול בסרבנים":{cls:"teal",icon:"🎯"},"עצור":{cls:"amber",icon:"⏸"}};
-const ACCENT      = {"הושלם":"#22c55e","בטיוטת חוזה":"#1a56db","בחתימות חוזה":"#7c3aed","רוב דרוש – טיפול בסרבנים":"#0d9488"};
+const STATUS_CFG  = {"הושלם":{cls:"green",icon:"✓"},"בטיוטת חוזה":{cls:"blue",icon:"📝"},"בחתימות חוזה":{cls:"purple",icon:"✍️"},"רוב דרוש – טיפול בסרבנים":{cls:"teal",icon:"🎯"},"עצור":{cls:"amber",icon:"⏸"},"בביצוע":{cls:"orange",icon:"🏗️"}};
+const ACCENT      = {"הושלם":"#22c55e","בטיוטת חוזה":"#1a56db","בחתימות חוזה":"#7c3aed","רוב דרוש – טיפול בסרבנים":"#0d9488","בביצוע":"#ea580c"};
 const URGENCY_CFG = {"גבוהה":{color:"#ef4444"},"בינונית":{color:"#f59e0b"},"נמוכה":{color:"#22c55e"}};
 
 function pctColor(v){ return v>=67?"pct-green":v>=50?"pct-amber":"pct-red"; }
@@ -6821,9 +6827,10 @@ function renderKPIs() {
   const inSign  = projects.filter(p=>p.status==='בחתימות חוזה').length;
   const done    = projects.filter(p=>p.status==='הושלם').length;
   const rebel   = projects.filter(p=>p.status==='רוב דרוש – טיפול בסרבנים').length;
+  const inBuild = projects.filter(p=>p.status==='בביצוע').length;
   const nTama  = projects.filter(p=>p.type==='תמ"א 38/2').length;
   const nPinuy = projects.filter(p=>p.type==='פינוי-בינוי').length;
-  document.querySelector('.kpi.k-navy  .kpi-sub').textContent = `${inDraft} בטיוטה · ${inSign} בחתימות · ${done} הושלם · ${rebel} רוב דרוש`;
+  document.querySelector('.kpi.k-navy  .kpi-sub').textContent = `${inDraft} בטיוטה · ${inSign} בחתימות · ${done} הושלם · ${inBuild} בביצוע · ${rebel} רוב דרוש`;
   // Add type breakdown below
   const navyKpi = document.querySelector('.kpi.k-navy');
   let typeBreakdown = navyKpi.querySelector('.kpi-type-breakdown');
@@ -6884,12 +6891,12 @@ function renderBarChart() {
 }
 
 function renderDonut() {
-  const counts = {'בטיוטת חוזה':0, 'הושלם':0, 'רוב דרוש – טיפול בסרבנים':0, 'בחתימות חוזה':0};
+  const counts = {'בטיוטת חוזה':0, 'הושלם':0, 'רוב דרוש – טיפול בסרבנים':0, 'בחתימות חוזה':0, 'בביצוע':0};
   projects.forEach(p => { if(counts[p.status]!==undefined) counts[p.status]++; });
   const total = projects.length || 1;
   const C = 364.4; // circumference at r=58
-  const colors = ['#1a56db','#7c3aed','#22c55e','#0d9488'];
-  const keys = ['בטיוטת חוזה','בחתימות חוזה','הושלם','רוב דרוש – טיפול בסרבנים'];
+  const colors = ['#1a56db','#7c3aed','#22c55e','#0d9488','#ea580c'];
+  const keys = ['בטיוטת חוזה','בחתימות חוזה','הושלם','רוב דרוש – טיפול בסרבנים','בביצוע'];
   let offset = 91.1;
   const arcs = keys.map((k,i) => {
     const frac = counts[k]/total;
@@ -6912,7 +6919,7 @@ function renderDonut() {
 
 // Signing target means nothing once the majority is in or the project is done.
 // Display only — the stored value is kept (nothing is deleted from the data).
-const TARGET_NOT_RELEVANT = ['רוב דרוש – טיפול בסרבנים', 'הושלם'];
+const TARGET_NOT_RELEVANT = ['רוב דרוש – טיפול בסרבנים', 'הושלם', 'בביצוע'];
 function buildProjectRow(p) {
   const idx  = projects.indexOf(p);
   const pct  = p.units ? Math.round(p.signed/p.units*100) : 0;
@@ -8707,6 +8714,7 @@ async function exportToExcel() {
       'בחתימות חוזה':                  {bg:'FFEBF3FB', fg:'FF2E75B6', border:'FF2E75B6'},
       'בטיוטת חוזה':                   {bg:'FFEBF3FB', fg:'FF2E75B6', border:'FF2E75B6'},
       'רוב דרוש – טיפול בסרבנים':    {bg:'FFE0F2F1', fg:'FF00695C', border:'FF00695C'},
+      'בביצוע':                       {bg:'FFFFEDD5', fg:'FFC2410C', border:'FFEA580C'},
     };
     const urgencyColors = { 'גבוהה':'FFC00000', 'בינונית':'FFED7D31', 'נמוכה':'FF70AD47' };
 
@@ -9219,7 +9227,7 @@ function openProjectQuickView(idx) {
   const pctColor = ({green:'var(--green)',amber:'var(--amber)',red:'var(--red)'})[majorityTier(p)];
   const STATUS_LABELS = {
     'הושלם':'✔ הושלם','בטיוטת חוזה':'📝 בטיוטת חוזה',
-    'בחתימות חוזה':'✍️ בחתימות חוזה','רוב דרוש – טיפול בסרבנים':'🎯 רוב דרוש'
+    'בחתימות חוזה':'✍️ בחתימות חוזה','רוב דרוש – טיפול בסרבנים':'🎯 רוב דרוש','בביצוע':'🏗️ בביצוע'
   };
 
   document.getElementById('qvBody').innerHTML = projectPageHTML(p, idx);
@@ -10279,7 +10287,7 @@ async function saveCompaniesEditor() {
 }
 
 // ── App Version Check ─────────────────────────────────────
-const APP_VERSION = 106; // bump on every release
+const APP_VERSION = 107; // bump on every release
 let versionOk = true;
 
 async function checkAppVersion() {
