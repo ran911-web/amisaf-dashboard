@@ -3244,6 +3244,7 @@
       </select>
     </div>
     <div id="refusersStatsBar" style="padding:10px 24px;background:#fef2f2;border-bottom:1px solid #fecaca;font-size:12px;font-weight:600;color:#dc2626"></div>
+    <div class="sync-pending-banner tasks-due-banner" style="display:none;margin:14px 24px 0"></div>
     <div id="refusersContainer" style="padding:20px 24px"></div>
   </div>
 </div>
@@ -3335,6 +3336,8 @@
         <button class="filter-btn admin-only editor-allow" onclick="openTaskDialog()" style="background:var(--navy);color:white;border-color:var(--navy)">➕ משימה חדשה</button>
       </div>
     </div>
+    <div class="sync-pending-banner tasks-due-banner" style="display:none;margin:12px 18px 0"></div>
+    <div id="tasksStaleNote" class="tasks-due-banner" style="display:none;margin:12px 18px 0"></div>
     <div id="tasksList" style="padding:6px 18px 18px"><div class="task-empty">טוען משימות…</div></div>
   </div>
 </div>
@@ -4098,18 +4101,15 @@ async function syncDateToProject(projName, date) {
   if (idx === -1) return false;
 
   // Work on copies of BOTH arrays; nothing live changes until the server agrees
-  const beforeProjects = JSON.parse(JSON.stringify(projects));
   const candidateProjects = JSON.parse(JSON.stringify(projects));
   candidateProjects[idx].target = date;
 
   const res = await atomicSave({ projectsData: candidateProjects, negotiationsData: negotiations });
   if (res.status !== 'success') {
-    if (res.status === 'error') projects = beforeProjects;   // conflict → cloud already loaded
     if (res.status === 'error') showToast('הסנכרון נכשל — לא בוצע שינוי', 'error');
     return false;
   }
 
-  projects = candidateProjects;
   logActivity(projName, 'edit', 'יעד לחתימה', date, 'סונכרן מלשונית מו"מ');
   renderAll();
   document.querySelectorAll('.sign-mismatch-banner').forEach(b => b.remove());
@@ -4122,7 +4122,6 @@ async function syncDateToNeg(projName, date) {
   const idx = negotiations.findIndex(n => n.projName === projName);
   if (idx === -1) return false;
 
-  const beforeNegs = JSON.parse(JSON.stringify(negotiations));
   const candidateNegs = JSON.parse(JSON.stringify(negotiations));
   candidateNegs[idx].estSignStartPrev = candidateNegs[idx].estSignStart;
   candidateNegs[idx].estSignStart = date;
@@ -4130,13 +4129,11 @@ async function syncDateToNeg(projName, date) {
   const res = await atomicSave({ projectsData: projects, negotiationsData: candidateNegs });
   if (res.status !== 'success') {
     if (res.status === 'error') {
-      negotiations = beforeNegs;
       showToast('הסנכרון נכשל — לא בוצע שינוי', 'error');
     }
     return false;
   }
 
-  negotiations = candidateNegs;
   logActivity(projName, 'neg_edit', 'תחילת חתימות', date, 'סונכרן מדשבורד');
   renderNegGrid();
   document.querySelectorAll('.sign-mismatch-banner').forEach(b => b.remove());
@@ -4149,10 +4146,15 @@ async function deleteNegProject(i) {
   if (!canUseNegotiations()) { showToast('נתוני המו"מ לא נטענו — רענן את הדף', 'error'); return; }
   const target = negotiations[i];
   if (!target) return;
-  if (!await appConfirm(`למחוק את "${target.projName}" מלשונית המו"מ?`)) return;
+  const seen = JSON.stringify(target), name = target.projName;
+  if (!await appConfirm(`למחוק את "${name}" מלשונית המו"מ?`)) return;
+  if (!canUseNegotiations()) { showToast('נתוני המו"מ לא נטענו — רענן את הדף', 'error'); return; }
+  // found again on the CURRENT list, by content — the position may no longer be the same row
+  const j = (negotiations[i] && JSON.stringify(negotiations[i]) === seen) ? i : negotiations.findIndex(n => JSON.stringify(n) === seen);
+  if (j < 0) { showToast('הרשומה שונתה או נמחקה בינתיים — לא בוצע שינוי', 'error'); renderNegGrid(); return; }
   const before = JSON.parse(JSON.stringify(negotiations));
   const candidate = JSON.parse(JSON.stringify(negotiations));
-  const removed = candidate.splice(i, 1)[0];
+  const removed = candidate.splice(j, 1)[0];
 
   const res = await saveNegotiationsCandidate(candidate, before);
   renderNegGrid();
@@ -4872,7 +4874,9 @@ async function verifyTabuFileLinked(projectId, path) {
 
 async function saveTabuTenants() {
   if (!tabuDraft || tenantsProjIdx === null) return;
-  const p = projects[tenantsProjIdx];
+  let p = projects[tenantsProjIdx];
+  if (!p) return;
+  const pid0 = p.projectId;
   const valid = tabuDraft.rows.filter(r => (r.name || '').trim());
   if (!valid.length) { showToast('אין שורות תקינות לשמירה', 'error'); return; }
 
@@ -4881,6 +4885,9 @@ async function saveTabuTenants() {
   if (building === '__other__') {
     building = (await appPrompt('שם הבניין:', '')) || '';
     if (!building) return;
+    // the dialog was open for a while — find the project again, by id, on the current data
+    p = projects.find(x => x.projectId === pid0);
+    if (!p) { showToast('הפרויקט לא נמצא עוד — הייבוא לא נשמר', 'error'); return; }
   }
 
   // §8: snapshot EVERYTHING this function may change, restore all of it on failure
@@ -5184,93 +5191,124 @@ async function saveTenant() {
   if (signed !== wasSigned) await syncTenantsToProject(tenantsProjIdx);
 }
 
+// What makes a tenant record "the one the user was looking at" when a confirm dialog opened.
+function tenantEssence(t) {
+  return JSON.stringify([t.id, t.name || '', t.realName || '', t.idNumber || '', String(t.subParcel || ''), t.building || '',
+                         t.signed === true, t.phone || '', t.email || '', (t.note || ''), Array.isArray(t.calls) ? t.calls.length : 0]);
+}
+const opBusy = new Set();   // operations waiting on a dialog or the network (double-click guard)
 async function deleteTenant(tid) {
-  const p = projects[tenantsProjIdx];
-  const t = tenantsOf(p).find(x => x.id === tid);
-  if (!t) return;
-  if (!await appConfirm(`למחוק את ${t.name} מרשימת הדיירים?`)) return;
-  const before = JSON.parse(JSON.stringify(p.tenants));
-  p.tenants = p.tenants.filter(x => x.id !== tid);
-  const ok = await saveProjectsToCloud();
-  if (!ok) { p.tenants = before; showToast('המחיקה נכשלה', 'error'); return; }
-  logActivity(p.name, 'delete', 'דייר', t.name, 'הוסר מרשימת הדיירים');
-  renderTenants();
+  const p0 = projects[tenantsProjIdx];
+  const t0 = p0 && tenantsOf(p0).find(x => x.id === tid);
+  if (!t0 || opBusy.has('del-tenant:' + tid)) return;
+  // Only ids and a fingerprint survive the dialog — never the objects themselves.
+  const pid = p0.projectId, name = t0.name, essence = tenantEssence(t0);
+  opBusy.add('del-tenant:' + tid);
+  try {
+    if (!await appConfirm(`למחוק את ${name} מרשימת הדיירים?`)) return;
+    let pname = '';
+    const res = await commitProjectsChange(cand => {
+      const cp = cand.find(x => x.projectId === pid);
+      if (!cp) return 'הפרויקט לא נמצא עוד — המחיקה לא בוצעה';
+      const list = Array.isArray(cp.tenants) ? cp.tenants : [];
+      const t = list.find(x => x.id === tid);
+      if (!t) return 'הדייר כבר אינו ברשימה (נמחק בינתיים) — לא בוצע שינוי';
+      if (tenantEssence(t) !== essence) return 'פרטי הדייר השתנו מאז שנפתח חלון האישור — המחיקה לא בוצעה. בדוק את הרשימה ונסה שוב';
+      cp.tenants = list.filter(x => x.id !== tid);
+      pname = cp.name;
+    });
+    if (res.status !== 'success') { reportCommitFailure(res, 'המחיקה נכשלה — הדייר לא נמחק'); renderTenants(); return; }
+    // Success is claimed (and logged) only when the confirmed data really no longer holds the tenant.
+    const now = projects.find(x => x.projectId === pid);
+    if (now && tenantsOf(now).some(x => x.id === tid)) { showToast('המחיקה לא אושרה — הדייר עדיין ברשימה', 'error'); renderTenants(); return; }
+    logActivity(pname, 'delete', 'דייר', name, 'הוסר מרשימת הדיירים');
+    renderTenants();
+  } finally { opBusy.delete('del-tenant:' + tid); }
 }
 
 // Quick toggle straight from the list
 async function toggleTenantSigned(tid) {
-  const p = projects[tenantsProjIdx];
-  const t = tenantsOf(p).find(x => x.id === tid);
-  if (!t) return;
-  if (t.signed) {
-    if (!await appConfirm(`להוריד את סימון החתימה של ${t.realName || t.name}?`)) return;
-  }
-  const ok = await tnApplySigned([tid], !t.signed, getTodayISO());
-  if (ok) showToast(t.signed ? 'סימון החתימה בוטל' : `${t.realName || t.name} סומן כחתם ✓`);
+  const p0 = projects[tenantsProjIdx];
+  const t0 = p0 && tenantsOf(p0).find(x => x.id === tid);
+  if (!t0 || opBusy.has('sign:' + tid)) return;
+  const pid = p0.projectId, was = t0.signed === true, label = t0.realName || t0.name;
+  opBusy.add('sign:' + tid);
+  try {
+    if (was) {
+      if (!await appConfirm(`להוריד את סימון החתימה של ${label}?`)) return;
+    }
+    const ok = await tnApplySigned([tid], !was, getTodayISO(), pid, was);
+    if (ok) showToast(was ? 'סימון החתימה בוטל' : `${label} סומן כחתם ✓`);
+  } finally { opBusy.delete('sign:' + tid); }
 }
 
 // ── Sync signed tenants back into the project's signature count ──
 async function syncTenantsToProject(idx) {
-  const p = projects[idx];
-  const m = tenantMajority(p);
-  if (!m.aptTotal) return;
-  const prevSigned = Number(p.signed) || 0;
-  const prevUnits = Number(p.units) || 0;
-  if (prevSigned === m.aptSigned && prevUnits === m.aptTotal) return;
+  const p0 = projects[idx];
+  if (!p0) return;
+  const pid = p0.projectId;
+  const m0 = tenantMajority(p0);
+  if (!m0.aptTotal) return;
+  const prevSigned = Number(p0.signed) || 0;
+  const prevUnits = Number(p0.units) || 0;
+  if (prevSigned === m0.aptSigned && prevUnits === m0.aptTotal) return;
 
   const go = await appConfirm(
     `לעדכן את נתוני הפרויקט לפי רשימת הדיירים?\n\n` +
-    `חתומים: ${prevSigned} ← ${m.aptSigned}\n` +
-    `יחידות: ${prevUnits || '—'} ← ${m.aptTotal}\n\n` +
+    `חתומים: ${prevSigned} ← ${m0.aptSigned}\n` +
+    `יחידות: ${prevUnits || '—'} ← ${m0.aptTotal}\n\n` +
     `(דירה נספרת כחתומה רק אם כל בעליה חתמו)`
   );
   if (!go) return;
 
-  const beforeS = p.signed, beforeU = p.units;
-  const beforeHist = Array.isArray(p.sigHistory) ? JSON.parse(JSON.stringify(p.sigHistory)) : [];
-  p.signed = m.aptSigned;
-  p.units = m.aptTotal;
-  if (!Array.isArray(p.sigHistory)) p.sigHistory = [];
-  p.sigHistory.push({
-    date: new Date().toLocaleDateString('he-IL',{day:'2-digit',month:'2-digit',year:'numeric'}),
-    signed: m.aptSigned, units: m.aptTotal, by: currentUsername || '',
-    note: m.shareTotal > 0 ? `סונכרן מרשימת הדיירים (${m.sharePct}% רכוש משותף)` : 'סונכרן מרשימת הדיירים'
+  // Recomputed on the data as it is NOW; the numbers the user approved must still be the numbers.
+  let m = null, reachedBefore = false, pname = '';
+  const res = await commitProjectsChange(cand => {
+    const cp = cand.find(x => x.projectId === pid);
+    if (!cp) return 'הפרויקט לא נמצא עוד — לא בוצע שינוי';
+    m = tenantMajority(cp);
+    if ((Number(cp.signed) || 0) !== prevSigned || (Number(cp.units) || 0) !== prevUnits || m.aptSigned !== m0.aptSigned || m.aptTotal !== m0.aptTotal)
+      return 'הנתונים השתנו מאז שנפתח חלון האישור — לא בוצע שינוי. בדוק את המספרים ונסה שוב';
+    reachedBefore = majorityInfo(cp).reached; pname = cp.name;
+    cp.signed = m.aptSigned;
+    cp.units = m.aptTotal;
+    if (!Array.isArray(cp.sigHistory)) cp.sigHistory = [];
+    cp.sigHistory.push({
+      date: new Date().toLocaleDateString('he-IL',{day:'2-digit',month:'2-digit',year:'numeric'}),
+      signed: m.aptSigned, units: m.aptTotal, by: currentUsername || '',
+      note: m.shareTotal > 0 ? `סונכרן מרשימת הדיירים (${m.sharePct}% רכוש משותף)` : 'סונכרן מרשימת הדיירים'
+    });
   });
-
-  const ok = await saveProjectsToCloud();
-  if (!ok) {
-    p.signed = beforeS; p.units = beforeU; p.sigHistory = beforeHist;
-    showToast('הסנכרון נכשל', 'error');
-    return;
-  }
-  logActivity(p.name, 'sig_update', 'חתימות', `${m.aptSigned}/${m.aptTotal}`, 'סונכרן מרשימת הדיירים');
+  if (res.status !== 'success') { reportCommitFailure(res, 'הסנכרון נכשל'); try { renderTenants(); } catch (e) {} return; }
+  logActivity(pname, 'sig_update', 'חתימות', `${m.aptSigned}/${m.aptTotal}`, 'סונכרן מרשימת הדיירים');
   renderAll();
+  try { if (document.getElementById('tab-tenants')?.classList.contains('active')) renderTenants(); } catch (e) {}
   showToast('נתוני הפרויקט עודכנו ✓');
 
-  const req = requiredSignatures(m.aptTotal);
-  if (beforeS < req && m.aptSigned >= req && typeof notifyMajorityReached === 'function') {
-    notifyMajorityReached(p);
-  }
+  const pNow = projects.find(x => x.projectId === pid);
+  if (pNow && !reachedBefore && majorityInfo(pNow).reached && typeof notifyMajorityReached === 'function') notifyMajorityReached(pNow);
 }
 
 
 // Remove an entire nesach import in one action, after an explicit confirmation
 // that spells out exactly what will be lost.
 async function deleteTabuImport(pi, batchId) {
-  const p = projects[pi];
-  if (!p) return;
-  const list = tenantsOf(p);
-  const inBatch = list.filter(t => t.importBatch === batchId);
-  if (!inBatch.length) { showToast('לא נמצאו רשומות לייבוא זה', 'error'); return; }
+  const p0 = projects[pi];
+  if (!p0) return;
+  const pid = p0.projectId;
+  const inBatch0 = tenantsOf(p0).filter(t => t.importBatch === batchId);
+  if (!inBatch0.length) { showToast('לא נמצאו רשומות לייבוא זה', 'error'); return; }
 
-  const signed = inBatch.filter(t => t.signed === true);
-  const withData = inBatch.filter(t => t.phone || t.email || t.note || t.lawyer || t.mailAddress);
-  const fileRec = (p.tabuFiles || []).find(f => f.batchId === batchId);
+  const signed = inBatch0.filter(t => t.signed === true);
+  const withData = inBatch0.filter(t => t.phone || t.email || t.note || t.lawyer || t.mailAddress);
+  const fileRec0 = (p0.tabuFiles || []).find(f => f.batchId === batchId);
+  // what the user is about to approve, as a fingerprint
+  const approved = JSON.stringify([inBatch0.map(tenantEssence).sort(), fileRec0 ? fileRec0.path : '']);
 
   let msg = `למחוק את כל הייבוא הזה?\n\n` +
-            `• ${inBatch.length} בעלים יימחקו\n` +
-            `• ${new Set(inBatch.map(t => t.subParcel)).size} דירות\n`;
-  if (fileRec) msg += `• קובץ הנסח "${fileRec.name}" יימחק\n`;
+            `• ${inBatch0.length} בעלים יימחקו\n` +
+            `• ${new Set(inBatch0.map(t => t.subParcel)).size} דירות\n`;
+  if (fileRec0) msg += `• קובץ הנסח "${fileRec0.name}" יימחק\n`;
   if (signed.length)   msg += `\n⚠️ ${signed.length} מהם כבר סומנו כחתמו!\n`;
   if (withData.length) msg += `⚠️ ${withData.length} מהם עם פרטי קשר או הערות שהזנת ידנית!\n`;
   msg += `\nלא ניתן לשחזר פעולה זו.`;
@@ -5281,33 +5319,34 @@ async function deleteTabuImport(pi, batchId) {
     if (!await appConfirm('אישור אחרון — נתונים שהוזנו ידנית יאבדו. להמשיך במחיקה?')) return;
   }
 
-  const beforeT = JSON.parse(JSON.stringify(p.tenants || []));
-  const beforeF = JSON.parse(JSON.stringify(p.tabuFiles || []));
-
-  p.tenants = list.filter(t => t.importBatch !== batchId);
-  p.tabuFiles = (p.tabuFiles || []).filter(f => f.batchId !== batchId);
-
-  const ok = await saveProjectsToCloud();
-  if (!ok) {
-    p.tenants = beforeT;
-    p.tabuFiles = beforeF;
-    showToast('המחיקה נכשלה — לא בוצע שינוי', 'error');
-    return;
-  }
+  let count = 0, filePath = '', fileName = '', pname = '';
+  const res = await commitProjectsChange(cand => {
+    const cp = cand.find(x => x.projectId === pid);
+    if (!cp) return 'הפרויקט לא נמצא עוד — לא בוצע שינוי';
+    const list = tenantsOf(cp), inBatch = list.filter(t => t.importBatch === batchId);
+    if (!inBatch.length) return 'הייבוא כבר נמחק — לא בוצע שינוי';
+    const fr = (cp.tabuFiles || []).find(f => f.batchId === batchId);
+    if (JSON.stringify([inBatch.map(tenantEssence).sort(), fr ? fr.path : '']) !== approved)
+      return 'רשימת הדיירים של הייבוא השתנתה מאז שאישרת את המחיקה — לא בוצע שינוי. בדוק ונסה שוב';
+    count = inBatch.length; filePath = fr && fr.path || ''; fileName = fr && fr.name || ''; pname = cp.name;
+    cp.tenants = list.filter(t => t.importBatch !== batchId);
+    cp.tabuFiles = (cp.tabuFiles || []).filter(f => f.batchId !== batchId);
+  });
+  if (res.status !== 'success') { reportCommitFailure(res, 'המחיקה נכשלה — לא בוצע שינוי'); renderTenants(); return; }
 
   // Remove the stored PDF only after the record change is safely saved
-  if (fileRec && fileRec.path) {
+  if (filePath) {
     try {
-      await fetch(`${STORAGE_URL}/object/company-docs/${encodeURIComponent(fileRec.path)}`, {
+      await fetch(`${STORAGE_URL}/object/company-docs/${encodeURIComponent(filePath)}`, {
         method: 'DELETE', headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY }
       });
     } catch(e) { console.warn('tabu file delete failed', e); }
   }
 
-  logActivity(p.name, 'delete', 'דיירים', `${inBatch.length} בעלים`,
-    `ייבוא נסח בוטל${fileRec ? ` · ${fileRec.name}` : ''}`);
+  logActivity(pname, 'delete', 'דיירים', `${count} בעלים`,
+    `ייבוא נסח בוטל${fileName ? ` · ${fileName}` : ''}`);
   renderTenants();
-  showToast(`הייבוא נמחק · ${inBatch.length} בעלים הוסרו ✓`);
+  showToast(`הייבוא נמחק · ${count} בעלים הוסרו ✓`);
 }
 
 async function openStoredTabu(pi, path) {
@@ -5532,35 +5571,69 @@ async function addTenantCall() {
   renderTenants();
   logActivity(p.name, 'edit', 'דייר', t.name, `${km.noun} תועדה: ${summary.slice(0,60)}`);
   if (wantTask) {
-    const row = await createTask({ source: kind, source_date: date, source_summary: summary.slice(0, 2000),
+    // one id per typed task: pressing save again after a lost answer can never open a second task
+    const tkKey = [p.projectId, t.id, taskTitle, taskDue || ''].join('|');
+    if (!window.__tnTaskDraft || window.__tnTaskDraft.key !== tkKey) window.__tnTaskDraft = { key: tkKey, id: newTaskId() };
+    const row = await createTask({ id: window.__tnTaskDraft.id, source: kind, source_date: date, source_summary: summary.slice(0, 2000),
       project_id: p.projectId, project_name: p.name, tenant_id: t.id, tenant_name: t.realName || t.name, title: taskTitle, due_date: taskDue });
     if (row) {
+      window.__tnTaskDraft = null;
       document.getElementById('tnTaskOn').checked = false; document.getElementById('tnTaskFields').style.display = 'none';
       document.getElementById('tnTaskTitle').value = '';
       renderTenantCalls(); renderTenants();
       showToast(`ה${km.noun} נשמרה ✓ · נפתחה משימה ל${TASK_ASSIGNEE_LABEL}`);
     } else {
-      showToast(`ה${km.noun} נשמרה, אך פתיחת המשימה נכשלה — המשימה נשארה בטופס, נסה שוב`, 'error');
+      showToast(lastTaskWrite && lastTaskWrite.status === 'unknown'
+        ? `ה${km.noun} נשמרה, אך לא ידוע אם המשימה נפתחה (בעיית תקשורת) — בדוק בלשונית המשימות לפני ניסיון נוסף`
+        : `ה${km.noun} נשמרה, אך פתיחת המשימה נכשלה — המשימה נשארה בטופס, נסה שוב`, 'error');
     }
     return;
   }
   showToast(`ה${km.noun} נשמרה ✓`);
 }
 
+// A call / meeting line has no id of its own — it is recognised by its content.
+function callEssence(c) { return JSON.stringify([c && c.type || '', c && c.date || '', c && c.summary || '', c && c.by || '', c && c.loggedAt || '', c && c.taskId || '']); }
+// Removes ONE call line from a tenant, found again by ids + content on the current data.
+// Returns { res, pname, tname, removed }.
+async function removeTenantCall(pid, tid, essence, hintIdx) {
+  let pname = '', tname = '', removed = null;
+  const res = await commitProjectsChange(cand => {
+    const cp = cand.find(x => x.projectId === pid);
+    const t = cp && tenantsOf(cp).find(x => x.id === tid);
+    if (!t) return 'הדייר לא נמצא עוד — לא בוצע שינוי';
+    const calls = Array.isArray(t.calls) ? t.calls : [];
+    let i = (calls[hintIdx] && callEssence(calls[hintIdx]) === essence) ? hintIdx : calls.findIndex(c => callEssence(c) === essence);
+    if (i < 0) return 'התיעוד כבר נמחק או שונה — לא בוצע שינוי';
+    removed = calls.splice(i, 1)[0]; t.calls = calls; pname = cp.name; tname = t.name;
+  });
+  return { res, pname, tname, removed };
+}
+// Clears a tenant's note, only if it is still the note the user saw.
+async function clearTenantNote(pid, tid, noteSeen) {
+  let pname = '', tname = '';
+  const res = await commitProjectsChange(cand => {
+    const cp = cand.find(x => x.projectId === pid);
+    const t = cp && tenantsOf(cp).find(x => x.id === tid);
+    if (!t) return 'הדייר לא נמצא עוד — לא בוצע שינוי';
+    if ((t.note || '') !== noteSeen) return (t.note ? 'ההערה שונתה בינתיים' : 'ההערה כבר נמחקה') + ' — לא בוצע שינוי';
+    t.note = ''; pname = cp.name; tname = t.name;
+  });
+  return { res, pname, tname };
+}
 async function deleteTenantCall(i) {
-  const p = projects[tenantsProjIdx];
-  const t = findTenant(tenantCallId);
-  if (!p || !t || !Array.isArray(t.calls)) return;
-  const cl = t.calls[i];
+  const p0 = projects[tenantsProjIdx];
+  const t0 = findTenant(tenantCallId);
+  if (!p0 || !t0 || !Array.isArray(t0.calls)) return;
+  const cl = t0.calls[i];
   if (!cl) return;
+  const pid = p0.projectId, tid = t0.id, essence = callEssence(cl);
   const _kn = TN_KIND[tnKindOf(cl)].noun;
   if (!await appConfirm(`למחוק את ה${_kn} מ-${cl.date ? new Date(cl.date+'T00:00:00').toLocaleDateString('he-IL') : ''}?\n\n${(cl.summary||'').slice(0,80)}`)) return;
-  const before = JSON.parse(JSON.stringify(t.calls));
-  const removed = t.calls.splice(i, 1)[0];
-  renderTenantCalls();
-  const ok = await saveProjectsToCloud();
-  if (!ok) { t.calls = before; renderTenantCalls(); showToast('המחיקה נכשלה', 'error'); return; }
-  logActivity(p.name, 'delete', 'דייר', t.name, `${_kn} נמחקה (${removed.date||''})`);
+  const out = await removeTenantCall(pid, tid, essence, i);
+  if (out.res.status !== 'success') { reportCommitFailure(out.res, 'המחיקה נכשלה'); try { renderTenantCalls(); } catch (e) {} return; }
+  logActivity(out.pname, 'delete', 'דייר', out.tname, `${_kn} נמחקה (${out.removed.date||''})`);
+  try { renderTenantCalls(); } catch (e) {}
   renderTenants();
 }
 
@@ -5577,43 +5650,164 @@ const isoAddDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDat
 const heShort = iso => iso ? new Date(String(iso).slice(0, 10) + 'T00:00:00').toLocaleDateString('he-IL') : '';
 const TASK_SRC = { call: { icon: '📞', noun: 'שיחה' }, meeting: { icon: '🤝', noun: 'פגישה' }, refuser: { icon: '🧍', noun: 'טיפול בדייר' }, manual: { icon: '📝', noun: 'משימה ידנית' } };
 
-async function loadTasks() {
-  try {
-    const since = isoAddDays(getTodayISO(), -45);
-    const r = await fetch(`${TASKS_URL}?select=*&or=(status.eq.open,done_at.gte.${since})&order=due_date.asc.nullslast,created_at.asc&limit=1000`, { headers: taskHdr() });
+// ── v109: one way to change the projects data after a dialog / network wait ──
+// `build(candidate)` receives a FRESH deep clone of the confirmed state and must locate its
+// records again by id. Return false (or a message) to abort. Nothing live is touched: the
+// candidate is adopted only by the save itself, on success, against the revision it was built on.
+async function commitProjectsChange(build) {
+  if (!canWriteProjects()) return { status: 'blocked' };
+  const baseRev = projectsRev;
+  const cand = JSON.parse(JSON.stringify(projects));
+  let verdict;
+  try { verdict = build(cand); } catch (e) { console.warn('change build failed', e); return { status: 'error', reason: 'build' }; }
+  if (verdict === false || typeof verdict === 'string') return { status: 'aborted', message: verdict || '' };
+  return saveProjectsToCloudEx({ data: cand, baseRev });
+}
+// One toast per failed change. A conflict already showed its own message (the cloud version was loaded).
+function reportCommitFailure(res, failText) {
+  if (!res || res.status === 'success' || res.status === 'conflict') return;
+  if (res.status === 'aborted') showToast(res.message || 'הנתונים השתנו בינתיים — הפעולה לא בוצעה. בדוק ונסה שוב', 'error');
+  else if (res.status === 'blocked') showToast('המערכת בטעינה — נסה שוב בעוד רגע', 'error');
+  else showToast(failText || 'השמירה נכשלה — לא בוצע שינוי', 'error');
+}
+
+// ── tasks: loading ──
+let tasksLoadEpoch = 0;      // every load gets a number; only the newest may adopt its answer
+let tasksMutSeq = 0;         // bumped by every confirmed write; a load that started before it is discarded
+let tasksStale = false;      // the list on screen is confirmed data, but the last refresh failed
+const TASK_PAGE = 1000;
+const taskBusy = new Set();  // ids / keys with an operation in flight (double-click guard)
+function newTaskId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+// Called on logout: nothing of the previous user may survive, and no answer still on its way may land.
+function resetTasksSession() {
+  tasksLoadEpoch++; tasksMutSeq++;
+  tasks = []; tasksLoaded = false; tasksStale = false; taskBusy.clear(); taskDlgCtx = null;
+  try { updateTasksBadge(); } catch (e) {}
+}
+// All rows of a query, page by page, in a stable order (id breaks ties). Throws on ANY failed
+// page — a partial list is never returned as if it were complete.
+async function fetchTaskRows(filter, live) {
+  const byId = new Map(); let total = null;
+  for (let offset = 0; ; offset += TASK_PAGE) {
+    const r = await fetch(`${TASKS_URL}?select=*&${filter}&order=due_date.asc.nullslast,created_at.asc,id.asc&limit=${TASK_PAGE}&offset=${offset}`,
+                          { headers: taskHdr({ Prefer: 'count=exact' }) });
+    if (live && !live()) throw new Error('stale');
+    if (r.status === 416 && offset > 0) break;                  // asked past the last row
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const rows = await r.json();
-    tasks = Array.isArray(rows) ? rows : []; tasksLoaded = true;
-  } catch (e) { tasksLoaded = false; }
+    if (live && !live()) throw new Error('stale');
+    if (!Array.isArray(rows)) throw new Error('shape');
+    rows.forEach(x => { if (x && x.id) byId.set(x.id, x); });
+    const cr = /\/(\d+)\s*$/.exec(r.headers.get('content-range') || ''); if (cr) total = Number(cr[1]);
+    if (rows.length < TASK_PAGE) break;
+    if (total !== null && offset + rows.length >= total) break;  // that was the last page — do not ask for an empty one
+    if (offset > 200 * TASK_PAGE) throw new Error('too many');
+  }
+  if (total !== null && byId.size < total) throw new Error('incomplete');   // rows moved between pages
+  return [...byId.values()];
+}
+async function loadTasks() {
+  let adopted = false, failed = false;
+  for (let attempt = 0; attempt < 3 && !adopted && !failed; attempt++) {
+    const epoch = ++tasksLoadEpoch, mut = tasksMutSeq, gen = dataGeneration, user = currentUsername;
+    const live = () => epoch === tasksLoadEpoch && gen === dataGeneration && user === currentUsername && !!currentRole;
+    let rows = null;
+    try {
+      const since = isoAddDays(getTodayISO(), -45);
+      rows = await fetchTaskRows(`or=(status.eq.open,done_at.gte.${since})`, live);
+    } catch (e) { rows = null; }
+    // A superseded load, or one from a session that ended, is invisible: no data, no flags, no badge, no message.
+    if (!live()) return tasksLoaded;
+    if (rows === null) { failed = true; break; }
+    if (mut !== tasksMutSeq) continue;          // a write was confirmed while we were loading → read again
+    tasks = rows; tasksLoaded = true; tasksStale = false; adopted = true;
+  }
+  if (!adopted) tasksStale = tasksLoaded;       // keep what was confirmed before; just say it may be out of date
   updateTasksBadge();
   if (document.getElementById('tab-tasks')?.classList.contains('active')) renderTasks();
   return tasksLoaded;
 }
 
-// Every write must come back with exactly the row — an RLS refusal returns 200 with [] .
-async function createTask(fields) {
-  try {
-    const body = { assignee: TASK_ASSIGNEE, ...fields };
-    const r = await fetch(TASKS_URL, { method: 'POST', headers: taskHdr({ Prefer: 'return=representation' }), body: JSON.stringify(body) });
-    if (!r.ok) return null;
-    const [row] = await r.json();
-    if (!row || !row.id) return null;
-    tasks.push(row); updateTasksBadge();
-    return row;
-  } catch (e) { return null; }
+// ── tasks: writes ──
+// Every write returns { status: 'ok', row } | { status: 'failed', reason, row? } | { status: 'unknown' }.
+// 'unknown' = the request may have reached the server but no answer came back and the check failed too.
+function adoptTaskRow(row, gen) {
+  if (gen !== dataGeneration || !row || !row.id) return false;
+  const i = tasks.findIndex(x => x.id === row.id);
+  if (i >= 0) tasks[i] = row; else tasks.push(row);
+  tasksMutSeq++; updateTasksBadge();
+  return true;
 }
-async function updateTask(id, patch) {
+async function taskGetById(id) {
   try {
-    const r = await fetch(`${TASKS_URL}?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', headers: taskHdr({ Prefer: 'return=representation' }), body: JSON.stringify(patch) });
-    if (!r.ok) return null;
-    const [row] = await r.json();
-    if (!row || !row.id) return null;
-    const i = tasks.findIndex(x => x.id === id);
-    if (i >= 0) tasks[i] = row; else tasks.push(row);
-    updateTasksBadge();
-    return row;
-  } catch (e) { return null; }
+    const r = await fetch(`${TASKS_URL}?select=*&id=eq.${encodeURIComponent(id)}`, { headers: taskHdr() });
+    if (!r.ok) return { ok: false };
+    const rows = await r.json();
+    return Array.isArray(rows) ? { ok: true, row: rows[0] || null } : { ok: false };
+  } catch (e) { return { ok: false }; }
 }
+// Insert with an id chosen by the client: sending the same task twice can never create two rows.
+async function taskInsert(fields) {
+  const gen = dataGeneration, id = fields.id || newTaskId();
+  const body = { assignee: TASK_ASSIGNEE, ...fields, id };
+  const settle = async () => {                       // no usable answer → ask the server what happened
+    const g = await taskGetById(id);
+    if (gen !== dataGeneration) return { status: 'failed', reason: 'session' };
+    if (!g.ok) return { status: 'unknown' };
+    if (g.row) { adoptTaskRow(g.row, gen); return { status: 'ok', row: g.row }; }
+    return null;
+  };
+  let r;
+  try { r = await fetch(TASKS_URL, { method: 'POST', headers: taskHdr({ Prefer: 'return=representation' }), body: JSON.stringify(body) }); }
+  catch (e) { return (await settle()) || { status: 'failed', reason: 'network' }; }
+  if (gen !== dataGeneration) return { status: 'failed', reason: 'session' };
+  if (r.status === 409) return (await settle()) || { status: 'failed', reason: 'duplicate' };   // this id exists, or another open task holds the link
+  if (r.status >= 500 || r.status === 408) return (await settle()) || { status: 'failed', reason: 'http_' + r.status };   // may have been written anyway
+  if (!r.ok) return { status: 'failed', reason: 'http_' + r.status };
+  let rows; try { rows = await r.json(); } catch (e) { return (await settle()) || { status: 'failed', reason: 'bad_json' }; }
+  if (gen !== dataGeneration) return { status: 'failed', reason: 'session' };
+  const row = Array.isArray(rows) ? rows[0] : null;
+  if (!row || !row.id) return { status: 'failed', reason: 'refused' };     // an RLS refusal answers 200 with []
+  adoptTaskRow(row, gen);
+  return { status: 'ok', row };
+}
+// Update only while the task is still in the state the user saw (`ifStatus` / `ifStatusNot`).
+async function taskPatch(id, patch, cond = {}) {
+  const gen = dataGeneration;
+  const guard = cond.ifStatus ? `&status=eq.${cond.ifStatus}` : cond.ifStatusNot ? `&status=neq.${cond.ifStatusNot}` : '';
+  const applied = row => row && Object.keys(patch).every(k => (row[k] ?? null) === (patch[k] ?? null));
+  const settle = async (wasAnswered) => {
+    const g = await taskGetById(id);
+    if (gen !== dataGeneration) return { status: 'failed', reason: 'session' };
+    if (!g.ok) return { status: wasAnswered ? 'failed' : 'unknown', reason: 'check' };
+    const guardHolds = row => ('status' in patch) || (!cond.ifStatus || row.status === cond.ifStatus) && (!cond.ifStatusNot || row.status !== cond.ifStatusNot);
+    if (g.row && applied(g.row) && guardHolds(g.row)) { adoptTaskRow(g.row, gen); return { status: 'ok', row: g.row }; }
+    if (g.row) { adoptTaskRow(g.row, gen); return { status: 'failed', reason: (wasAnswered || applied(g.row)) ? 'state' : 'not_applied', row: g.row }; }
+    return { status: 'failed', reason: 'missing' };
+  };
+  let r;
+  try { r = await fetch(`${TASKS_URL}?id=eq.${encodeURIComponent(id)}${guard}`, { method: 'PATCH', headers: taskHdr({ Prefer: 'return=representation' }), body: JSON.stringify(patch) }); }
+  catch (e) { return settle(false); }
+  if (gen !== dataGeneration) return { status: 'failed', reason: 'session' };
+  if (r.status >= 500 || r.status === 408) return settle(false);     // a gateway error can arrive after the write was done
+  if (!r.ok) return { status: 'failed', reason: 'http_' + r.status };
+  let rows; try { rows = await r.json(); } catch (e) { return settle(false); }
+  if (gen !== dataGeneration) return { status: 'failed', reason: 'session' };
+  const row = Array.isArray(rows) ? rows[0] : null;
+  if (!row || !row.id) return settle(true);          // nothing updated: refused, or the task is no longer in that state
+  adoptTaskRow(row, gen);
+  return { status: 'ok', row };
+}
+// Row-or-null wrappers kept for the simple callers.
+async function createTask(fields) { const w = await taskInsert(fields); lastTaskWrite = w; return w.status === 'ok' ? w.row : null; }
+async function updateTask(id, patch) { const w = await taskPatch(id, patch); lastTaskWrite = w; return w.status === 'ok' ? w.row : null; }
+let lastTaskWrite = null;
+const TASK_UNKNOWN_MSG = 'לא ידוע אם הפעולה נשמרה (בעיית תקשורת) — בדוק את החיבור ונסה שוב. לא תיווצר כפילות';
 
 function taskBucket(t) {
   if (t.status !== 'open') return 'done';
@@ -5646,6 +5840,12 @@ function renderTasks() {
   const box = document.getElementById('tasksList');
   if (!box) return;
   document.querySelectorAll('#tab-tasks .filter-btn[data-tf]').forEach(b => b.classList.toggle('active', b.dataset.tf === tasksFilter));
+  renderSyncPending();
+  const staleEl = document.getElementById('tasksStaleNote');
+  if (staleEl) {
+    staleEl.style.display = (tasksLoaded && tasksStale) ? 'flex' : 'none';
+    staleEl.innerHTML = (tasksLoaded && tasksStale) ? `<span>⚠ ייתכן שהרשימה אינה עדכנית — הרענון האחרון לא הושלם</span><button type="button" onclick="loadTasks()">רענן</button>` : '';
+  }
   if (!tasksLoaded) {
     box.innerHTML = `<div class="task-empty">לא ניתן היה לטעון את המשימות. <button type="button" class="filter-btn" onclick="loadTasks()">נסה שוב</button></div>`;
     return;
@@ -5729,23 +5929,42 @@ async function saveTaskDialog() {
   const title = document.getElementById('taskDlgText').value.trim();
   const due = document.getElementById('taskDlgDue').value || null;
   if (!title) { showToast('יש לכתוב מה צריך לעשות', 'error'); return; }
-  const btn = document.getElementById('taskDlgSave'); btn.disabled = true;
-  let row;
-  if (taskDlgCtx.id) {
-    row = await updateTask(taskDlgCtx.id, { title, due_date: due });
-  } else {
-    let ctx = taskDlgCtx.ctx;
-    if (!ctx) {
-      const pid = document.getElementById('taskDlgProj')?.value || '';
-      const p = projects.find(x => x.projectId === pid);
-      ctx = { source: 'manual', project_id: p ? p.projectId : null, project_name: p ? p.name : null };
+  const btn = document.getElementById('taskDlgSave');
+  if (btn.disabled) return;                      // a save is already on its way
+  btn.disabled = true;
+  const dlg = taskDlgCtx;
+  let w;
+  try {
+    if (dlg.id) {
+      w = await taskPatch(dlg.id, { title, due_date: due }, { ifStatus: 'open' });
+    } else {
+      let ctx = dlg.ctx;
+      if (!ctx) {
+        const pid = document.getElementById('taskDlgProj')?.value || '';
+        const p = projects.find(x => x.projectId === pid);
+        ctx = { source: 'manual', project_id: p ? p.projectId : null, project_name: p ? p.name : null };
+      }
+      if (!dlg.newId) dlg.newId = newTaskId();   // the same id on every retry of this dialog → never two tasks
+      w = await taskInsert({ ...ctx, id: dlg.newId, title, due_date: due });
     }
-    row = await createTask({ ...ctx, title, due_date: due });
+  } finally { btn.disabled = false; }
+  // Anything but a confirmed save leaves the dialog open with what the user typed.
+  if (w.status === 'unknown') { tasksStale = true; renderTasks(); showToast(TASK_UNKNOWN_MSG, 'error'); return; }
+  if (w.status !== 'ok') {
+    if (w.reason === 'state') { closeTaskDialog(); renderTasks(); showToast('המשימה כבר אינה פתוחה (עודכנה על ידי משתמש אחר) — הרשימה רועננה', 'error'); return; }
+    showToast('שמירת המשימה נכשלה — נסה שוב', 'error'); return;
   }
-  btn.disabled = false;
-  if (!row) { showToast('שמירת המשימה נכשלה — נסה שוב', 'error'); return; }
-  closeTaskDialog(); renderTasks(); refreshTaskViews();
-  showToast('המשימה נשמרה ✓');
+  if (taskDlgCtx === dlg) closeTaskDialog();
+  let msg = 'המשימה נשמרה ✓', err = false;
+  const row = w.row;
+  if (dlg.id && row.source === 'refuser' && row.ref_key) {
+    const m = await mirrorTaskToRefuser(row);
+    if (m.status === 'failed') { addPendingTaskSync({ kind: 'mirror', taskId: row.id }); msg = 'המשימה נשמרה, אך כרטיס הדייר לא עודכן — לחץ "השלם סנכרון" בלשונית המשימות'; err = true; }
+    else if (m.status === 'other') { msg = 'המשימה נשמרה. בכרטיס הדייר מוגדרת כבר פעולה אחרת, והיא לא שונתה'; }
+    try { renderRefusers(); } catch (e) {}
+  }
+  renderTasks(); refreshTaskViews();
+  showToast(msg, err ? 'error' : undefined, true);
 }
 
 function refreshTaskViews() {
@@ -5754,83 +5973,314 @@ function refreshTaskViews() {
 }
 
 async function cancelTask(id) {
-  const t = tasks.find(x => x.id === id); if (!t) return;
-  if (!await appConfirm(`לבטל את המשימה?\n\n${t.title}`)) return;
-  const row = await updateTask(id, { status: 'cancelled' });
-  if (!row) { showToast('הביטול נכשל', 'error'); return; }
-  if (t.source === 'refuser' && t.ref_key) await clearRefuserNextAction(t, null);
-  renderTasks(); refreshTaskViews(); showToast('המשימה בוטלה');
+  const t = tasks.find(x => x.id === id); if (!t || taskBusy.has(id)) return;
+  taskBusy.add(id);
+  try {
+    if (!await appConfirm(`לבטל את המשימה?\n\n${t.title}`)) return;
+    const w = await taskPatch(id, { status: 'cancelled' }, { ifStatus: 'open' });
+    const linked = t.source === 'refuser' && !!t.ref_key;
+    if (w.status === 'unknown') {
+      // it may have been cancelled: remember to bring the card in line once the server can be asked
+      if (linked) addPendingTaskSync({ kind: 'clear', taskId: id });
+      tasksStale = true; renderTasks(); showToast(TASK_UNKNOWN_MSG, 'error', true); return;
+    }
+    const row = w.row;
+    const closedByOther = w.status !== 'ok' && w.reason === 'state' && row && row.status !== 'open';
+    if (w.status !== 'ok' && !closedByOther) { renderTasks(); showToast('הביטול נכשל', 'error'); return; }
+    let msg = closedByOther ? (row.status === 'cancelled' ? 'המשימה כבר בוטלה' : 'המשימה כבר סומנה כבוצעה על ידי משתמש אחר — הרשימה רועננה') : 'המשימה בוטלה';
+    let err = closedByOther && row.status !== 'cancelled';
+    if (linked) {
+      // whoever closed it, the card must not keep an action whose task is closed
+      const c = await clearRefuserNextAction(row, row.status === 'done' ? (row.done_note || '') : null);
+      if (c.status === 'failed') { addPendingTaskSync({ kind: 'clear', taskId: id }); msg = 'המשימה בוטלה, אך הפעולה הבאה בכרטיס הדייר לא נוקתה — לחץ "השלם סנכרון" בלשונית המשימות'; err = true; }
+    }
+    renderTasks(); refreshTaskViews(); try { renderRefusers(); } catch (e) {}
+    showToast(msg, err ? 'error' : undefined, true);
+  } finally { taskBusy.delete(id); }
 }
+// Re-opening a task that came from a tenant card puts its action back on the card — unless the
+// card already has a newer action; then the user decides.
 async function reopenTask(id) {
-  const row = await updateTask(id, { status: 'open' });
-  if (!row) { showToast('הפעולה נכשלה', 'error'); return; }
-  renderTasks(); refreshTaskViews();
+  const t = tasks.find(x => x.id === id); if (!t || taskBusy.has(id)) return;
+  taskBusy.add(id);
+  try {
+    const linked = t.source === 'refuser' && !!t.ref_key;
+    let replace = false, replaced = null;
+    if (linked) {
+      let openNow;
+      try { openNow = await fetchTaskRows(`ref_key=eq.${encodeURIComponent(t.ref_key)}&status=eq.open`); }
+      catch (e) { showToast('לא ניתן לבדוק את מצב הדייר כרגע — נסה שוב', 'error'); return; }
+      const other = openNow.find(x => x.id !== id);
+      const hit = findRefRecIn(projects, splitRefKey(t.ref_key));
+      const rec = hit && hit.rec;
+      const cardHasOther = !!(rec && rec.nextAction && rec.nextActionTaskId !== id &&
+                              !(rec.nextAction === t.title && (rec.nextActionDate || '') === (t.due_date || '')));
+      if (other || cardHasOther) {
+        const cur = other ? other.title : rec.nextAction;
+        const go = await appConfirm(`לדייר כבר מוגדרת פעולה אחרת:\n"${cur}"\n\nאישור — להחליף אותה בפעולה שנפתחת מחדש:\n"${t.title}"\n\nביטול — להשאיר את המצב כמו שהוא (המשימה לא תיפתח מחדש).`);
+        if (!go) return;
+        if (other) {
+          const wo = await taskPatch(other.id, { status: 'cancelled' }, { ifStatus: 'open' });
+          if (wo.status !== 'ok') { showToast('לא ניתן היה להחליף את הפעולה הקיימת — המשימה לא נפתחה מחדש', 'error'); renderTasks(); return; }
+          replaced = other;
+        }
+        replace = true;
+      }
+    }
+    const w = await taskPatch(id, { status: 'open' }, { ifStatusNot: 'open' });
+    if (w.status !== 'ok') {
+      let extra = '';
+      if (replaced) {
+        // the other task was already cancelled for this reopen, which did not go through → restore it
+        const back = w.status === 'unknown' ? { status: 'unknown' } : await taskPatch(replaced.id, { status: 'open' }, { ifStatus: 'cancelled' });
+        if (back.status !== 'ok') { addPendingTaskSync({ kind: 'refsync', pid: splitRefKey(t.ref_key).pid, rid: splitRefKey(t.ref_key).rid }); extra = ' · הפעולה הקודמת של הדייר בוטלה ולא שוחזרה — לחץ "השלם סנכרון"'; }
+      }
+      if (w.status === 'unknown') { if (linked) addPendingTaskSync({ kind: 'mirror', taskId: id }); tasksStale = true; }
+      renderTasks(); showToast((w.status === 'unknown' ? TASK_UNKNOWN_MSG : 'פתיחת המשימה מחדש נכשלה') + extra, 'error', true); return;
+    }
+    let msg = 'המשימה נפתחה מחדש ✓', err = false;
+    if (linked) {
+      const m = await mirrorTaskToRefuser(w.row, { force: replace });
+      if (m.status === 'failed') { addPendingTaskSync({ kind: 'mirror', taskId: id }); msg = 'המשימה נפתחה מחדש, אך הפעולה לא שוחזרה בכרטיס הדייר — לחץ "השלם סנכרון" בלשונית המשימות'; err = true; }
+      else if (m.status === 'other') { msg = 'המשימה נפתחה מחדש, אך בכרטיס הדייר הוגדרה בינתיים פעולה אחרת והיא לא שונתה'; err = true; }
+      else if (m.status === 'missing') { msg = 'המשימה נפתחה מחדש. הדייר כבר אינו ברשימת הטיפול, ולכן לא שוחזרה פעולה בכרטיס'; }
+      try { renderRefusers(); } catch (e) {}
+    }
+    renderTasks(); refreshTaskViews();
+    showToast(msg, err ? 'error' : undefined, true);
+  } finally { taskBusy.delete(id); }
 }
 
-// Done → the task closes AND a line is added to the tenant's log (or the refuser's history),
-// so the tenant card tells the whole story. The task is the source of truth: if the log line
-// fails, the task stays done and the user is told.
+// Done → the task closes AND one line is added to the tenant's log (or the refuser's history),
+// so the tenant card tells the whole story. The task is the source of truth: if the card
+// update fails, the task stays done, the user is told, and the update can be completed later.
 async function completeTask(id) {
-  const t = tasks.find(x => x.id === id); if (!t) return;
-  const note = await appPrompt(`סימון כבוצע:\n${t.title}\n\nמה נעשה? (לא חובה)`, '');
-  if (note === null) return;
-  const row = await updateTask(id, { status: 'done', done_note: String(note).trim().slice(0, 500) || null });
-  if (!row) { showToast('הסימון נכשל — נסה שוב', 'error'); return; }
-  let logged = true;
-  if (t.source === 'refuser' && t.ref_key) logged = await clearRefuserNextAction(row, row.done_note);
-  else if (t.tenant_id) logged = await logTaskOnTenant(row);
-  renderTasks(); refreshTaskViews();
-  showToast(logged ? 'בוצע ✓' : 'המשימה סומנה כבוצעה, אך הרישום בכרטיס הדייר נכשל', logged ? undefined : 'error');
+  const t = tasks.find(x => x.id === id); if (!t || taskBusy.has(id)) return;
+  taskBusy.add(id);
+  try {
+    const note = await appPrompt(`סימון כבוצע:\n${t.title}\n\nמה נעשה? (לא חובה)`, '');
+    if (note === null) return;
+    const w = await taskPatch(id, { status: 'done', done_note: String(note).trim().slice(0, 500) || null }, { ifStatus: 'open' });
+    const linked = t.source === 'refuser' && !!t.ref_key;
+    if (w.status === 'unknown') {
+      // it may have been marked done: remember to update the card once the server can be asked
+      if (linked) addPendingTaskSync({ kind: 'clear', taskId: id }); else if (t.tenant_id) addPendingTaskSync({ kind: 'log', taskId: id });
+      tasksStale = true; renderTasks(); showToast(TASK_UNKNOWN_MSG, 'error', true); return;
+    }
+    const closedByOther = w.status !== 'ok' && w.reason === 'state' && w.row && w.row.status !== 'open';
+    if (w.status !== 'ok' && !closedByOther) { renderTasks(); showToast('הסימון נכשל — נסה שוב', 'error'); return; }
+    const row = w.row;
+    let msg = closedByOther ? (row.status === 'done' ? 'המשימה כבר סומנה כבוצעה — הרשימה רועננה' : 'המשימה כבר בוטלה על ידי משתמש אחר — הרשימה רועננה') : 'בוצע ✓';
+    let err = closedByOther && row.status !== 'done';
+    if (linked) {
+      const c = await clearRefuserNextAction(row, row.status === 'done' ? (row.done_note || '') : null);
+      if (c.status === 'failed') { addPendingTaskSync({ kind: 'clear', taskId: id }); msg = 'המשימה סומנה כבוצעה, אך כרטיס הדייר לא עודכן — לחץ "השלם סנכרון" בלשונית המשימות'; err = true; }
+    } else if (row.tenant_id && row.status === 'done') {
+      const l = await logTaskOnTenant(row);
+      if (l.status === 'failed') { addPendingTaskSync({ kind: 'log', taskId: id }); msg = 'המשימה סומנה כבוצעה, אך הרישום בכרטיס הדייר נכשל — לחץ "השלם סנכרון" בלשונית המשימות'; err = true; }
+    }
+    renderTasks(); refreshTaskViews(); try { renderRefusers(); } catch (e) {}
+    showToast(msg, err ? 'error' : undefined, true);
+  } finally { taskBusy.delete(id); }
 }
 
-async function logTaskOnTenant(t) {
-  if (!canWriteProjects()) return false;
-  const cand = JSON.parse(JSON.stringify(projects));
-  const cp = cand.find(p => p.projectId === t.project_id); if (!cp) return false;
-  const tn = (cp.tenants || []).find(x => x.id === t.tenant_id); if (!tn) return false;
-  if (!Array.isArray(tn.calls)) tn.calls = [];
-  tn.calls.push({ type: 'task', date: getTodayISO(), by: currentUsername || '', loggedAt: getTodayISO(),
-                  summary: `✓ בוצעה משימה: ${t.title}${t.done_note ? ' — ' + t.done_note : ''}` });
-  const res = await saveProjectsToCloudEx({ data: cand });
-  return res.status === 'success';
+// ── tasks ↔ tenant card ("next action") ──
+// The task is the source of truth for a refuser's next action. The card keeps a mirror:
+// nextAction / nextActionDate, plus nextActionTaskId — the id of the task that owns them.
+// Records are always found by ids (projectId + refId / tenantKey), never by name or position.
+function splitRefKey(key) { const k = String(key || ''), i = k.indexOf(':'); return i > 0 ? { pid: k.slice(0, i), rid: k.slice(i + 1) } : null; }
+function findRefRecIn(list, k) {
+  const cp = (list || []).find(p => p && p.projectId === k.pid); if (!cp) return null;
+  const rec = (Array.isArray(cp.refusers) ? cp.refusers : []).find(r => r.refId === k.rid || r.tenantKey === k.rid);
+  return rec ? { cp, rec } : null;
 }
-
-async function clearRefuserNextAction(t, doneNote) {
-  if (!canWriteProjects()) return false;
-  const key = String(t.ref_key || ''); const sep = key.indexOf(':');
-  const pid = key.slice(0, sep), rid = key.slice(sep + 1);
-  const cand = JSON.parse(JSON.stringify(projects));
-  const cp = cand.find(p => p.projectId === pid); if (!cp) return false;
-  const rec = (cp.refusers || []).find(r => r.refId === rid || r.tenantKey === rid); if (!rec) return false;
-  rec.nextAction = ''; rec.nextActionDate = '';
-  if (doneNote !== null) {
-    if (!Array.isArray(rec.events)) rec.events = [];
-    rec.events.push({ id: genEventId(), type: 'status', date: getTodayISO(), loggedBy: currentUsername || '',
-                      summary: `✓ בוצע: ${t.title}${doneNote ? ' — ' + doneNote : ''}` });
-    rec.lastCall = rec.events.map(e => e.date).sort().pop() || rec.lastCall || '';
+// Does the next action on the card belong to THIS task?
+function refActionBelongsTo(rec, t) {
+  if (rec.nextActionTaskId) return rec.nextActionTaskId === t.id;
+  if (!rec.nextAction) return false;
+  // records written before v109 carry no task id: theirs unless another open task holds the same link
+  return !tasks.some(x => x.id !== t.id && x.status === 'open' && x.ref_key === t.ref_key);
+}
+// Runs a card change; on a conflict the cloud version has just been adopted, so the link is checked again on it.
+async function commitRefChange(build) {
+  let res = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    res = await commitProjectsChange(build);
+    if (res.status !== 'conflict' || !canWriteProjects()) break;
   }
-  const res = await saveProjectsToCloudEx({ data: cand });
-  if (res.status === 'success') { try { renderRefusers(); } catch (e) {} }
-  return res.status === 'success';
+  return res;
+}
+// Copy an OPEN task's text + date onto the card. { status: 'ok' | 'missing' | 'other' | 'failed' }
+async function mirrorTaskToRefuser(t, { force = false } = {}) {
+  const k = splitRefKey(t.ref_key); if (!k) return { status: 'ok' };
+  if (t.status !== 'open') return { status: 'ok' };          // only an open task may put an action on the card
+  let why = '';
+  const res = await commitRefChange(cand => {
+    why = '';
+    const hit = findRefRecIn(cand, k); if (!hit) { why = 'missing'; return false; }
+    const rec = hit.rec;
+    if (!force && rec.nextActionTaskId && rec.nextActionTaskId !== t.id) { why = 'other'; return false; }
+    if (rec.nextAction === t.title && (rec.nextActionDate || '') === (t.due_date || '') && rec.nextActionTaskId === t.id) { why = 'same'; return false; }
+    rec.nextAction = t.title; rec.nextActionDate = t.due_date || ''; rec.nextActionTaskId = t.id;
+  });
+  if (res.status === 'success' || why === 'same') return { status: 'ok' };
+  if (res.status === 'aborted') return { status: why || 'failed' };
+  return { status: 'failed', reason: res.status };
+}
+// Remove the next action a closed task owned, and (when done) add ONE history line.
+// { status: 'ok' | 'not_owner' | 'missing' | 'failed' }
+async function clearRefuserNextAction(t, doneNote) {
+  const k = splitRefKey(t.ref_key); if (!k) return { status: 'ok' };
+  let why = '';
+  const evId = 'task_done_' + t.id + (t.done_at ? '_' + t.done_at : '');   // the same completion → the same id, on every retry
+  const res = await commitRefChange(cand => {
+    why = '';
+    const hit = findRefRecIn(cand, k); if (!hit) { why = 'missing'; return false; }
+    const rec = hit.rec;
+    const owns = refActionBelongsTo(rec, t);
+    const needEvent = doneNote !== null && !(Array.isArray(rec.events) ? rec.events : []).some(e => e && e.id === evId);
+    if (!owns && !needEvent) { why = 'not_owner'; return false; }
+    if (owns) { rec.nextAction = ''; rec.nextActionDate = ''; rec.nextActionTaskId = ''; }
+    if (needEvent) {
+      if (!Array.isArray(rec.events)) rec.events = [];
+      rec.events.push({ id: evId, type: 'status', date: getTodayISO(), loggedBy: currentUsername || '',
+                        summary: `✓ בוצע: ${t.title}${doneNote ? ' — ' + doneNote : ''}` });
+      rec.lastCall = rec.events.map(e => e.date).sort().pop() || rec.lastCall || '';
+    }
+  });
+  if (res.status === 'success') { try { renderRefusers(); } catch (e) {} return { status: 'ok' }; }
+  if (res.status === 'aborted') return { status: why || 'failed' };
+  return { status: 'failed', reason: res.status };
+}
+async function logTaskOnTenant(t) {
+  let why = '';
+  const res = await commitRefChange(cand => {
+    why = '';
+    const cp = cand.find(p => p.projectId === t.project_id); if (!cp) { why = 'missing'; return false; }
+    const tn = (cp.tenants || []).find(x => x.id === t.tenant_id); if (!tn) { why = 'missing'; return false; }
+    if (!Array.isArray(tn.calls)) tn.calls = [];
+    if (tn.calls.some(c => c && c.taskId === t.id && (c.taskDoneAt || '') === (t.done_at || ''))) { why = 'same'; return false; }   // this completion is already logged
+    tn.calls.push({ type: 'task', taskId: t.id, taskDoneAt: t.done_at || '', date: getTodayISO(), by: currentUsername || '', loggedAt: getTodayISO(),
+                    summary: `✓ בוצעה משימה: ${t.title}${t.done_note ? ' — ' + t.done_note : ''}` });
+  });
+  if (res.status === 'success' || why === 'same') return { status: 'ok' };
+  if (res.status === 'aborted') return { status: why || 'failed' };
+  return { status: 'failed', reason: res.status };
 }
 
-// The refuser's "next action" IS a task: keep exactly one open task per refuser in step with it.
-async function syncRefuserTask(p, entry) {
-  const rid = entry.refId || entry.tenantKey; if (!p || !rid) return;
-  if (!tasksLoaded) await loadTasks();
-  if (!tasksLoaded) { showToast('הדייר נשמר, אך לא ניתן היה לעדכן את המשימה — רענן ונסה שוב', 'error'); return; }
-  const key = `${p.projectId}:${rid}`;
-  const open = tasks.find(t => t.status === 'open' && t.ref_key === key);
-  const title = String(entry.nextAction || '').trim(), due = entry.nextActionDate || null;
-  let ok = true;
-  if (title) {
-    if (open) { if (open.title !== title || (open.due_date || null) !== due) ok = !!(await updateTask(open.id, { title, due_date: due })); }
-    else ok = !!(await createTask({ source: 'refuser', ref_key: key, project_id: p.projectId, project_name: p.name,
-                                    tenant_id: entry.tenantKey ? String(entry.tenantKey).replace('tenant:', '') : null,
-                                    tenant_name: entry.name || null, title, due_date: due,
-                                    source_summary: [entry.status, entry.reason].filter(Boolean).join(' · ') || null, source_date: getTodayISO() }));
-  } else if (open) ok = !!(await updateTask(open.id, { status: 'cancelled' }));
-  if (!ok) showToast('הדייר נשמר, אך עדכון המשימה נכשל', 'error');
+// The card's next action → exactly one open task. Reads the CURRENT state from the server first
+// (the local list may be old or partial), so an existing task is updated instead of duplicated.
+// { status: 'ok' | 'none' | 'failed' | 'unknown' | 'busy', reason? }
+async function syncRefuserTask(pid, rid) {
+  if (!pid || !rid) return { status: 'none' };
+  const key = `${pid}:${rid}`, lock = 'refsync:' + key;
+  // one at a time per card; a second save of the same card waits its turn (it must not be dropped —
+  // it carries the newer text) and then syncs whatever the card says at that moment
+  for (let i = 0; taskBusy.has(lock); i++) {
+    if (i >= 150) return { status: 'failed', reason: 'busy' };
+    await new Promise(r => setTimeout(r, 100));
+  }
+  taskBusy.add(lock);
+  try {
+    const hit = findRefRecIn(projects, { pid, rid }); if (!hit) return { status: 'none' };
+    const rec = hit.rec, p = hit.cp;
+    const title = String(rec.nextAction || '').trim(), due = rec.nextActionDate || null;
+    let tid = rec.nextActionTaskId || '';
+    let rows;
+    try { rows = await fetchTaskRows(`ref_key=eq.${encodeURIComponent(key)}`); } catch (e) { return { status: 'failed', reason: 'load' }; }
+    const open = rows.filter(x => x.status === 'open').sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')) || String(a.id).localeCompare(String(b.id)));
+    const link = async (taskId) => {       // remember on the card which task owns the action
+      const res = await commitRefChange(cand => {
+        const h = findRefRecIn(cand, { pid, rid }); if (!h) return false;
+        if ((h.rec.nextAction || '').trim() !== title || h.rec.nextActionTaskId === taskId) return false;
+        h.rec.nextActionTaskId = taskId;
+      });
+      return res.status === 'success' || res.status === 'aborted';
+    };
+    if (!title) {
+      for (const o of open) { const w = await taskPatch(o.id, { status: 'cancelled' }, { ifStatus: 'open' }); if (w.status !== 'ok') return { status: w.status, reason: w.reason }; }
+      return { status: open.length ? 'ok' : 'none' };
+    }
+    const fields = () => ({ source: 'refuser', ref_key: key, project_id: p.projectId, project_name: p.name,
+      tenant_id: rec.tenantKey ? String(rec.tenantKey).replace('tenant:', '') : null, tenant_name: rec.name || null, title, due_date: due,
+      source_summary: [rec.status, rec.reason].filter(Boolean).join(' · ') || null, source_date: getTodayISO() });
+    const useExisting = async (target) => {
+      for (const extra of open) if (extra.id !== target.id) await taskPatch(extra.id, { status: 'cancelled' }, { ifStatus: 'open' });   // never two open tasks for one action
+      if (target.title !== title || (target.due_date || null) !== due) {
+        const w = await taskPatch(target.id, { title, due_date: due }, { ifStatus: 'open' });
+        if (w.status !== 'ok') return { status: w.status, reason: w.reason };
+      }
+      if (target.id !== tid && !(await link(target.id))) return { status: 'failed', reason: 'link' };
+      return { status: 'ok' };
+    };
+    const target = open.find(x => x.id === tid) || open[0];
+    if (target) return useExisting(target);
+    const mine = tid ? rows.find(x => x.id === tid) : null;
+    if (mine) {
+      // the card still shows the action of a task that was already done / cancelled
+      if (mine.title === title && (mine.due_date || null) === due) {
+        const c = await clearRefuserNextAction(mine, null);        // finish the earlier clean-up instead of re-creating the task
+        return c.status === 'failed' ? { status: 'failed', reason: 'clear' } : { status: 'ok', cleared: true };
+      }
+      tid = '';                                                     // different text → a new action
+    }
+    const newId = tid || newTaskId();
+    const w = await taskInsert({ id: newId, ...fields() });
+    if (w.status === 'failed' && w.reason === 'duplicate') {        // someone else opened it a moment ago
+      let again; try { again = await fetchTaskRows(`ref_key=eq.${encodeURIComponent(key)}&status=eq.open`); } catch (e) { return { status: 'failed', reason: 'load' }; }
+      if (again[0]) { open.length = 0; open.push(...again); return useExisting(again[0]); }
+    }
+    if (w.status !== 'ok') return { status: w.status, reason: w.reason };
+    if (rec.nextActionTaskId !== newId && !(await link(newId))) return { status: 'failed', reason: 'link' };
+    return { status: 'ok' };
+  } finally { taskBusy.delete(lock); }
+}
+
+// ── syncs that did not finish: remembered (per user, on this computer) and retried without duplicates ──
+let pendingTaskSync = [];
+const _syncStoreKey = () => 'amisaf_task_sync_' + (currentUsername || '');
+function loadPendingTaskSync() { try { pendingTaskSync = JSON.parse(localStorage.getItem(_syncStoreKey()) || '[]') || []; } catch (e) { pendingTaskSync = []; } renderSyncPending(); }
+function _storePendingTaskSync() { try { localStorage.setItem(_syncStoreKey(), JSON.stringify(pendingTaskSync)); } catch (e) {} renderSyncPending(); }
+function addPendingTaskSync(item) {
+  const same = x => x.kind === item.kind && x.taskId === item.taskId && x.pid === item.pid && x.rid === item.rid;
+  if (!pendingTaskSync.some(same)) pendingTaskSync.push(item);
+  _storePendingTaskSync();
+}
+function renderSyncPending() {
+  document.querySelectorAll('.sync-pending-banner').forEach(el => {
+    if (!pendingTaskSync.length || !currentRole || currentRole === 'viewer') { el.style.display = 'none'; el.innerHTML = ''; return; }
+    el.style.display = 'flex';
+    el.innerHTML = `<span>⚠ ${pendingTaskSync.length === 1 ? 'עדכון אחד בין המשימות לכרטיסי הדיירים לא הושלם' : pendingTaskSync.length + ' עדכונים בין המשימות לכרטיסי הדיירים לא הושלמו'}</span>
+      <button type="button" onclick="retryPendingTaskSync()">השלם סנכרון</button>`;
+  });
+}
+async function retryPendingTaskSync() {
+  if (taskBusy.has('retry-sync')) return; taskBusy.add('retry-sync');
+  try {
+    const left = [], snapshot = pendingTaskSync.slice();
+    for (const it of snapshot) {
+      let ok = false;
+      try {
+        if (it.kind === 'refsync') { const r = await syncRefuserTask(it.pid, it.rid); ok = r.status === 'ok' || r.status === 'none'; }
+        else {
+          const g = await taskGetById(it.taskId);
+          if (g.ok && !g.row) ok = true;                                   // the task no longer exists — nothing to sync
+          else if (g.ok) {
+            const t = g.row; let r;
+            if (it.kind === 'mirror') r = t.status === 'open' ? await mirrorTaskToRefuser(t) : { status: 'ok' };
+            else if (it.kind === 'clear') r = t.status === 'open' ? { status: 'ok' } : await clearRefuserNextAction(t, t.status === 'done' ? (t.done_note || '') : null);
+            else if (it.kind === 'log') r = t.status === 'done' ? await logTaskOnTenant(t) : { status: 'ok' };
+            ok = !!r && r.status !== 'failed';
+          }
+        }
+      } catch (e) { ok = false; }
+      if (!ok) left.push(it);
+    }
+    const handled = new Set(snapshot);
+    pendingTaskSync = left.concat(pendingTaskSync.filter(x => !handled.has(x))); _storePendingTaskSync();
+    renderTasks(); refreshTaskViews(); try { renderRefusers(); } catch (e) {}
+    showToast(left.length ? `הסנכרון לא הושלם (${left.length} נותרו) — נסה שוב מאוחר יותר` : 'הסנכרון הושלם ✓', left.length ? 'error' : undefined, true);
+  } finally { taskBusy.delete('retry-sync'); }
 }
 
 
@@ -5840,8 +6290,9 @@ async function syncRefuserTask(p, entry) {
 // phone, email, notes, call log — is preserved; only the fields that come from
 // the nesach are refreshed.
 async function reparseTabuImport(pi, batchId) {
-  const p = projects[pi];
+  let p = projects[pi];
   if (!p) return;
+  const pid0 = p.projectId;
   const fileRec = (p.tabuFiles || []).find(f => f.batchId === batchId);
   if (!fileRec || !fileRec.path) {
     showToast('קובץ הנסח לא נשמר עבור ייבוא זה — יש להעלות מחדש', 'error');
@@ -5849,6 +6300,7 @@ async function reparseTabuImport(pi, batchId) {
   }
   const existing = tenantsOf(p).filter(t => t.importBatch === batchId);
   if (!existing.length) { showToast('לא נמצאו רשומות לייבוא זה', 'error'); return; }
+  const batchSeen = JSON.stringify(existing);   // the full records the merge below is computed from
 
   if (!await appConfirm(
     `לרענן את הנתונים מהנסח "${fileRec.name}"?\n\n` +
@@ -5958,6 +6410,14 @@ async function reparseTabuImport(pi, batchId) {
   summary += `\n\nלאשר את העדכון?`;
   if (!await appConfirm(summary)) { showToast('העדכון בוטל'); return; }
 
+  // Reading and parsing took time, and two dialogs were open. Find the project again by id and make
+  // sure the records the merge was computed from are still the same — otherwise a signature or a
+  // phone number entered meanwhile would be overwritten by the older copy.
+  p = projects.find(x => x.projectId === pid0);
+  if (!p) { showToast('הפרויקט לא נמצא עוד — העדכון לא בוצע', 'error'); return; }
+  if (JSON.stringify(tenantsOf(p).filter(t => t.importBatch === batchId)) !== batchSeen) {
+    showToast('רשימת הדיירים השתנתה בזמן קריאת הנסח — העדכון לא בוצע. נסה שוב', 'error'); renderTenants(); return;
+  }
   const before = JSON.parse(JSON.stringify(p.tenants || []));
   p.tenants = tenantsOf(p).filter(t => t.importBatch !== batchId).concat(merged);
   p.tabuInfo = { ...(p.tabuInfo || {}), gush: parsed.gush, helka: parsed.helka,
@@ -5979,15 +6439,14 @@ async function reparseTabuImport(pi, batchId) {
 async function deleteNoteFromDialog() {
   const tid = tenantNoteId;
   if (!tid) return;
-  const t = findTenant(tid);
-  if (!t || !t.note) { closeTenantNote(); return; }
-  if (!await appConfirm(`למחוק את ההערה של ${t.name}?\n\n"${t.note.slice(0,120)}"`)) return;
-  const p = projects[tenantsProjIdx];
-  const prev = t.note;
-  t.note = '';
-  const ok = await saveProjectsToCloud();
-  if (!ok) { t.note = prev; showToast('המחיקה נכשלה', 'error'); return; }
-  logActivity(p.name, 'delete', 'דייר', t.name, 'הערה נמחקה');
+  const p0 = projects[tenantsProjIdx];
+  const t0 = findTenant(tid);
+  if (!p0 || !t0 || !t0.note) { closeTenantNote(); return; }
+  const pid = p0.projectId, noteSeen = t0.note;
+  if (!await appConfirm(`למחוק את ההערה של ${t0.name}?\n\n"${noteSeen.slice(0,120)}"`)) return;
+  const out = await clearTenantNote(pid, tid, noteSeen);
+  if (out.res.status !== 'success') { reportCommitFailure(out.res, 'המחיקה נכשלה'); renderTenants(); return; }
+  logActivity(out.pname, 'delete', 'דייר', out.tname, 'הערה נמחקה');
   closeTenantNote();
   renderTenants();
   showToast('ההערה נמחקה ✓');
@@ -5995,35 +6454,33 @@ async function deleteNoteFromDialog() {
 
 // Delete a tenant's note straight from the list
 async function deleteTenantNote(tid) {
-  const p = projects[tenantsProjIdx];
-  const t = findTenant(tid);
-  if (!p || !t || !t.note) return;
-  if (!await appConfirm(`למחוק את ההערה של ${t.name}?\n\n"${t.note.slice(0,120)}"`)) return;
-  const prev = t.note;
-  t.note = '';
+  const p0 = projects[tenantsProjIdx];
+  const t0 = findTenant(tid);
+  if (!p0 || !t0 || !t0.note) return;
+  const pid = p0.projectId, noteSeen = t0.note;
+  if (!await appConfirm(`למחוק את ההערה של ${t0.name}?\n\n"${noteSeen.slice(0,120)}"`)) return;
+  const out = await clearTenantNote(pid, tid, noteSeen);
+  if (out.res.status !== 'success') { reportCommitFailure(out.res, 'המחיקה נכשלה'); renderTenants(); return; }
+  logActivity(out.pname, 'delete', 'דייר', out.tname, 'הערה נמחקה');
   renderTenants();
-  const ok = await saveProjectsToCloud();
-  if (!ok) { t.note = prev; renderTenants(); showToast('המחיקה נכשלה', 'error'); return; }
-  logActivity(p.name, 'delete', 'דייר', t.name, 'הערה נמחקה');
   showToast('ההערה נמחקה ✓');
 }
 
 // Delete a single call straight from the list
 async function deleteTenantCallInline(tid, i) {
-  const p = projects[tenantsProjIdx];
-  const t = findTenant(tid);
-  if (!p || !t || !Array.isArray(t.calls)) return;
-  const cl = t.calls[i];
+  const p0 = projects[tenantsProjIdx];
+  const t0 = findTenant(tid);
+  if (!p0 || !t0 || !Array.isArray(t0.calls)) return;
+  const cl = t0.calls[i];
   if (!cl) return;
+  const pid = p0.projectId, essence = callEssence(cl);
   const d = cl.date ? new Date(cl.date+'T00:00:00').toLocaleDateString('he-IL') : '';
   const _kn = TN_KIND[tnKindOf(cl)].noun;
   if (!await appConfirm(`למחוק את ה${_kn} מ-${d}?\n\n"${(cl.summary||'').slice(0,120)}"`)) return;
-  const before = JSON.parse(JSON.stringify(t.calls));
-  const removed = t.calls.splice(i, 1)[0];
+  const out = await removeTenantCall(pid, tid, essence, i);
+  if (out.res.status !== 'success') { reportCommitFailure(out.res, 'המחיקה נכשלה'); renderTenants(); return; }
+  logActivity(out.pname, 'delete', 'דייר', out.tname, `${_kn} נמחקה (${out.removed.date||''})`);
   renderTenants();
-  const ok = await saveProjectsToCloud();
-  if (!ok) { t.calls = before; renderTenants(); showToast('המחיקה נכשלה', 'error'); return; }
-  logActivity(p.name, 'delete', 'דייר', t.name, `${_kn} נמחקה (${removed.date||''})`);
   showToast(`ה${_kn} נמחקה ✓`);
 }
 
@@ -6575,31 +7032,34 @@ function tnDaysAgo(iso) { return iso ? Math.floor((new Date(getTodayISO() + 'T00
 
 // The single place that marks owners signed / unsigned. If the project numbers agreed with the
 // tenant list before the change, they keep following it in the same save — no second prompt.
-async function tnApplySigned(ids, signed, dateISO) {
-  const p0 = projects[tenantsProjIdx]; if (!p0 || !ids.length) return false;
-  const pid = p0.projectId, wasSync = !tenantDataConflict(p0), reachedBefore = majorityInfo(p0).reached;
-  const cand = JSON.parse(JSON.stringify(projects));
-  const cp = cand.find(x => x.projectId === pid); if (!cp) return false;
-  const names = [];
-  tenantsOf(cp).forEach(t => {
-    if (!ids.includes(t.id)) return;
-    t.signed = signed; t.signedDate = signed ? (dateISO || getTodayISO()) : ''; t.signedBy = signed ? (currentUsername || '') : '';
-    names.push(t.realName || t.name);
-  });
-  if (wasSync) {
-    const m = tenantMajority(cp);
-    if ((Number(cp.signed) || 0) !== m.aptSigned) {
-      cp.signed = m.aptSigned;
-      if (!Array.isArray(cp.sigHistory)) cp.sigHistory = [];
-      cp.sigHistory.push({ date: new Date().toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' }),
-        signed: m.aptSigned, units: Number(cp.units) || m.aptTotal, by: currentUsername || '', note: 'עודכן אוטומטית מרשימת הדיירים' });
+// `pid` — the project the user was looking at (captured BEFORE any dialog); `expectWas` — for a
+// single toggle, the state the user saw: if it is no longer that, nothing is changed.
+async function tnApplySigned(ids, signed, dateISO, pid, expectWas) {
+  if (!pid) { const p0 = projects[tenantsProjIdx]; if (!p0) return false; pid = p0.projectId; }
+  if (!ids.length) return false;
+  const names = []; let reachedBefore = false;
+  const res = await commitProjectsChange(cand => {
+    const cp = cand.find(x => x.projectId === pid);
+    if (!cp) return 'הפרויקט לא נמצא עוד — לא בוצע שינוי';
+    const hits = tenantsOf(cp).filter(t => ids.includes(t.id));
+    if (hits.length !== ids.length) return 'חלק מהדיירים כבר אינם ברשימה — לא בוצע שינוי. בדוק את הרשימה ונסה שוב';
+    if (expectWas !== undefined && hits.some(t => (t.signed === true) !== expectWas)) return 'סימון החתימה כבר שונה בינתיים — לא בוצע שינוי';
+    const wasSync = !tenantDataConflict(cp); reachedBefore = majorityInfo(cp).reached;
+    hits.forEach(t => {
+      t.signed = signed; t.signedDate = signed ? (dateISO || getTodayISO()) : ''; t.signedBy = signed ? (currentUsername || '') : '';
+      names.push(t.realName || t.name);
+    });
+    if (wasSync) {
+      const m = tenantMajority(cp);
+      if ((Number(cp.signed) || 0) !== m.aptSigned) {
+        cp.signed = m.aptSigned;
+        if (!Array.isArray(cp.sigHistory)) cp.sigHistory = [];
+        cp.sigHistory.push({ date: new Date().toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+          signed: m.aptSigned, units: Number(cp.units) || m.aptTotal, by: currentUsername || '', note: 'עודכן אוטומטית מרשימת הדיירים' });
+      }
     }
-  }
-  const res = await saveProjectsToCloudEx({ data: cand });
-  if (res.status !== 'success') {
-    if (res.status !== 'conflict') showToast(res.status === 'blocked' ? 'המערכת בטעינה — נסה שוב בעוד רגע' : 'השמירה נכשלה — לא בוצע שינוי', 'error');
-    renderTenants(); return false;
-  }
+  });
+  if (res.status !== 'success') { reportCommitFailure(res, 'השמירה נכשלה — לא בוצע שינוי'); renderTenants(); return false; }
   const p = projects.find(x => x.projectId === pid);
   logActivity(p.name, 'edit', 'דייר', names.length === 1 ? names[0] : `${names.length} בעלים`, signed ? 'סומן כחתם ✓' : 'בוטל סימון חתימה');
   if (!reachedBefore && majorityInfo(p).reached && typeof notifyMajorityReached === 'function') notifyMajorityReached(p);
@@ -6607,10 +7067,16 @@ async function tnApplySigned(ids, signed, dateISO) {
   return true;
 }
 async function tnBulkApply() {
+  const p0 = projects[tenantsProjIdx]; if (!p0) return;
+  const pid = p0.projectId;
   const ids = [...tnBulkSel]; if (!ids.length) { showToast('לא נבחרו בעלים', 'error'); return; }
+  if (opBusy.has('bulk-sign')) return;
   const date = document.getElementById('tnBulkDate').value || getTodayISO();
-  if (!await appConfirm(`לסמן ${ids.length} בעלים כחתמו בתאריך ${heShortDate(date)}?`)) return;
-  if (await tnApplySigned(ids, true, date)) { tnBulk = false; tnBulkSel.clear(); renderTenants(); showToast(`${ids.length} בעלים סומנו כחתמו ✓`); }
+  opBusy.add('bulk-sign');
+  try {
+    if (!await appConfirm(`לסמן ${ids.length} בעלים כחתמו בתאריך ${heShortDate(date)}?`)) return;
+    if (await tnApplySigned(ids, true, date, pid)) { tnBulk = false; tnBulkSel.clear(); renderTenants(); showToast(`${ids.length} בעלים סומנו כחתמו ✓`); }
+  } finally { opBusy.delete('bulk-sign'); }
 }
 function heShortDate(iso) { return iso ? new Date(String(iso).slice(0, 10) + 'T00:00:00').toLocaleDateString('he-IL') : ''; }
 
@@ -6782,8 +7248,8 @@ async function importTenantContacts(idx, input) {
     const cId = col(/תז|תעודת זהות|זהות|^id$/i), cPhone = col(/טלפון|נייד|phone/i), cMail = col(/מייל|דואל|email|mail/i), cApt = col(/^דירה|תת חלקה/), cName = col(/^שם$|^שם /);
     if (cPhone < 0 && cMail < 0) { showToast('לא נמצאה עמודת "טלפון" או "מייל" בשורת הכותרת', 'error'); return; }
     if (cId < 0 && (cApt < 0 || cName < 0)) { showToast('נדרשת עמודת "ת.ז", או עמודות "דירה" ו"שם", כדי לזהות את הדיירים', 'error'); return; }
-    const cand = JSON.parse(JSON.stringify(projects)), cp = cand.find(x => x.projectId === p0.projectId);
-    let upd = 0, same = 0; const missing = [];
+    const pid = p0.projectId, cand = JSON.parse(JSON.stringify(projects)), cp = cand.find(x => x.projectId === pid);
+    let upd = 0, same = 0; const missing = [], plan = new Map();   // tenant id → { phone, email, seen }
     rows.slice(1).forEach(r => {
       const phone = cPhone >= 0 ? String(r[cPhone] || '').trim() : '', mail = cMail >= 0 ? String(r[cMail] || '').trim() : '';
       if (!phone && !mail) return;
@@ -6791,16 +7257,30 @@ async function importTenantContacts(idx, input) {
       let hits = id ? tenantsOf(cp).filter(t => tnDigits(t.idNumber) === id) : [];
       if (!hits.length && cApt >= 0 && cName >= 0) hits = tenantsOf(cp).filter(t => tnNorm(t.subParcel) === tnNorm(r[cApt]) && [tnNorm(t.name), tnNorm(t.realName)].includes(tnNorm(r[cName])));
       if (!hits.length) { missing.push(String(r[cName >= 0 ? cName : cId] || '').slice(0, 30)); return; }
-      hits.forEach(t => { let ch = false;
+      hits.forEach(t => { let ch = false; const seen = plan.has(t.id) ? plan.get(t.id).seen : [t.phone || '', t.email || ''];
         if (phone && phone !== (t.phone || '')) { t.phone = phone.slice(0, 40); ch = true; }
         if (mail && mail !== (t.email || '')) { t.email = mail.slice(0, 120); ch = true; }
-        if (ch) upd++; else same++; });
+        if (ch) { upd++; plan.set(t.id, { phone: t.phone || '', email: t.email || '', seen }); } else same++; });
     });
     if (!upd) { await appAlert(`אין מה לעדכן.\n${same ? `${same} דיירים כבר מעודכנים. ` : ''}${missing.length ? `${missing.length} שורות לא זוהו.` : ''}`); return; }
     if (!await appConfirm(`לעדכן פרטי קשר של ${upd} בעלים?\n\n${same ? `${same} כבר מעודכנים.\n` : ''}${missing.length ? `${missing.length} שורות לא זוהו ולא יעודכנו${missing.length <= 8 ? ': ' + missing.join(', ') : ''}.\n` : ''}\nרק טלפון ומייל משתנים.`)) return;
-    const res = await saveProjectsToCloudEx({ data: cand });
-    if (res.status !== 'success') { if (res.status !== 'conflict') showToast('הייבוא לא נשמר', 'error'); return; }
-    logActivity(p0.name, 'edit', 'דיירים', `${upd} בעלים`, 'ייבוא טלפונים ומיילים מקובץ');
+    // The preview above was computed on a copy. After the dialog, the SAME changes are applied
+    // by tenant id to the data as it is now; if any of those tenants changed meanwhile, nothing is saved.
+    let pname = '';
+    const res = await commitProjectsChange(fresh => {
+      const fp = fresh.find(x => x.projectId === pid);
+      if (!fp) return 'הפרויקט לא נמצא עוד — הייבוא לא נשמר';
+      const byId = new Map(tenantsOf(fp).map(t => [t.id, t]));
+      for (const [tid, ch] of plan) {
+        const t = byId.get(tid);
+        if (!t || (t.phone || '') !== ch.seen[0] || (t.email || '') !== ch.seen[1])
+          return 'רשימת הדיירים השתנתה מאז שנבדק הקובץ — הייבוא לא נשמר. טען את הקובץ שוב';
+      }
+      for (const [tid, ch] of plan) { const t = byId.get(tid); t.phone = ch.phone; t.email = ch.email; }
+      pname = fp.name;
+    });
+    if (res.status !== 'success') { reportCommitFailure(res, 'הייבוא לא נשמר'); return; }
+    logActivity(pname, 'edit', 'דיירים', `${upd} בעלים`, 'ייבוא טלפונים ומיילים מקובץ');
     renderTenants(); showToast(`פרטי הקשר של ${upd} בעלים עודכנו ✓`);
   } catch (e) { showToast('לא ניתן לקרוא את הקובץ', 'error'); }
 }
@@ -7485,40 +7965,56 @@ function renderNotesPanel() {
     : `<div style="text-align:center;color:var(--gray-4);font-size:12px;padding:32px 0">אין הערות עדיין</div>`;
 }
 
+// A project note has no id — it is recognised by its text + date.
+function noteEssence(n) { return JSON.stringify([noteText(n), (n && typeof n === 'object' && n.date) || '']); }
+function findNoteIdx(notes, essence, hint) {
+  const list = Array.isArray(notes) ? notes : [];
+  return (list[hint] !== undefined && noteEssence(list[hint]) === essence) ? hint : list.findIndex(n => noteEssence(n) === essence);
+}
 async function editNoteInPanel(ni) {
-  const raw = projects[activeNoteIdx].notes[ni];
-  const cur = noteText(raw);
-  const projName = projects[activeNoteIdx].name;
-  const res = await appPrompt('עריכת הערה:', cur);
-  if (res === null) return;
-  if (res.trim() === '') {
-    await logActivity(projName, 'note_delete', 'הערה', null, `הערה נמחקה: "${cur}"`);
-    projects[activeNoteIdx].notes.splice(ni, 1);
-  } else {
-    const noteDate2 = new Date().toLocaleDateString('he-IL', {day:'2-digit',month:'2-digit',year:'numeric'});
-    await logActivity(projName, 'note_edit', 'הערה', res.trim(), `שונה מ: "${cur}"`);
-    projects[activeNoteIdx].notes[ni] = {text: res.trim(), date: noteDate2};
-  }
+  const p0 = projects[activeNoteIdx];
+  const raw = p0 && p0.notes && p0.notes[ni];
+  if (raw === undefined) return;
+  const pid = p0.projectId, essence = noteEssence(raw), cur = noteText(raw);
+  const typed = await appPrompt('עריכת הערה:', cur);
+  if (typed === null) return;
+  const text = typed.trim();
+  let pname = '';
+  const res = await commitProjectsChange(cand => {
+    const cp = cand.find(x => x.projectId === pid);
+    if (!cp) return 'הפרויקט לא נמצא עוד — לא בוצע שינוי';
+    const i = findNoteIdx(cp.notes, essence, ni);
+    if (i < 0) return 'ההערה כבר נמחקה או שונתה — לא בוצע שינוי';
+    pname = cp.name;
+    if (text === '') cp.notes.splice(i, 1);
+    else cp.notes[i] = { text, date: new Date().toLocaleDateString('he-IL', {day:'2-digit',month:'2-digit',year:'numeric'}) };
+  });
+  if (res.status !== 'success') { reportCommitFailure(res, 'שמירת ההערה נכשלה'); try { renderNotesPanel(); } catch (e) {} return; }
+  const ai = projects.findIndex(x => x.projectId === pid); if (ai >= 0) activeNoteIdx = ai;
+  if (text === '') logActivity(pname, 'note_delete', 'הערה', null, `הערה נמחקה: "${cur}"`);
+  else logActivity(pname, 'note_edit', 'הערה', text, `שונה מ: "${cur}"`);
   renderNotesPanel();
   renderTable(currentFilter());
-  saveProjectsToCloud();
 }
 
 async function deleteNoteInPanel(ni) {
+  const p0 = projects[activeNoteIdx];
+  const raw = p0 && p0.notes && p0.notes[ni];
+  if (raw === undefined) return;
+  const pid = p0.projectId, essence = noteEssence(raw), cur = noteText(raw);
   if (!await appConfirm('למחוק הערה זו?')) return;
-  const raw = projects[activeNoteIdx].notes[ni];
-  const cur = noteText(raw);
-  const projName = projects[activeNoteIdx].name;
-  const removed = projects[activeNoteIdx].notes.splice(ni, 1)[0];
+  let pname = '';
+  const res = await commitProjectsChange(cand => {
+    const cp = cand.find(x => x.projectId === pid);
+    if (!cp) return 'הפרויקט לא נמצא עוד — לא בוצע שינוי';
+    const i = findNoteIdx(cp.notes, essence, ni);
+    if (i < 0) return 'ההערה כבר נמחקה או שונתה — לא בוצע שינוי';
+    cp.notes.splice(i, 1); pname = cp.name;
+  });
+  if (res.status !== 'success') { reportCommitFailure(res, 'המחיקה נכשלה'); try { renderNotesPanel(); } catch (e) {} return; }
+  const ai = projects.findIndex(x => x.projectId === pid); if (ai >= 0) activeNoteIdx = ai;
+  logActivity(pname, 'note_delete', 'הערה', null, `הערה נמחקה: "${cur}"`);
   renderNotesPanel();
-  const ok = await saveProjectsToCloud();
-  if (!ok) {
-    projects[activeNoteIdx].notes.splice(ni, 0, removed);
-    renderNotesPanel();
-    showToast('המחיקה נכשלה', 'error');
-    return;
-  }
-  await logActivity(projName, 'note_delete', 'הערה', null, `הערה נמחקה: "${cur}"`);
   renderTable(currentFilter());
 }
 
@@ -7794,8 +8290,8 @@ async function restoreBackup(id, date) {
     appAlert('⚠️ השחזור לא בוצע: משתמש אחר שמר שינויים במקביל. הוצגה הגרסה העדכנית — נסה שוב אם עדיין נדרש.');
     return;
   }
-  // Plain error: nothing was written (atomic), so local state is still the confirmed one.
-  projects = snapProjects; negotiations = snapNegs;
+  // Plain error: nothing was written (atomic), so local state is still the confirmed one —
+  // it is left exactly as it is (an earlier snapshot is never written over it).
   refreshActiveTab();
   appAlert('❌ השחזור נכשל — לא בוצע שינוי (' + (r.reason || 'שגיאה') + ')');
 }
@@ -8350,17 +8846,23 @@ async function updateBuilding(idx, bi, field, val) {
 }
 
 async function deleteBuilding(idx, bi) {
+  const p0 = projects[idx];
+  const b0 = p0 && Array.isArray(p0.buildings) ? p0.buildings[bi] : null;
+  if (!b0) return;
+  const pid = p0.projectId, essence = JSON.stringify(b0);
   if (!await appConfirm('למחוק בניין זה?')) return;
-  const removed = projects[idx].buildings.splice(bi, 1)[0];
-  renderBuildingsModalBody();
-  const ok = await saveProjectsToCloud();
-  if (!ok) {
-    projects[idx].buildings.splice(bi, 0, removed);
-    renderBuildingsModalBody();
-    showToast('המחיקה נכשלה', 'error');
-    return;
-  }
-  logActivity(projects[idx].name, 'delete', 'בניין', removed?.name || '', 'בניין נמחק');
+  let pname = '', removed = null;
+  const res = await commitProjectsChange(cand => {
+    const cp = cand.find(x => x.projectId === pid);
+    if (!cp) return 'הפרויקט לא נמצא עוד — לא בוצע שינוי';
+    const list = Array.isArray(cp.buildings) ? cp.buildings : [];
+    const i = (list[bi] && JSON.stringify(list[bi]) === essence) ? bi : list.findIndex(b => JSON.stringify(b) === essence);
+    if (i < 0) return 'הבניין כבר נמחק או שונה — לא בוצע שינוי';
+    removed = list.splice(i, 1)[0]; pname = cp.name;
+  });
+  if (res.status !== 'success') { reportCommitFailure(res, 'המחיקה נכשלה'); try { renderBuildingsModalBody(); } catch (e) {} return; }
+  logActivity(pname, 'delete', 'בניין', removed?.name || '', 'בניין נמחק');
+  try { renderBuildingsModalBody(); } catch (e) {}
   renderAll();
 }
 
@@ -8384,24 +8886,32 @@ function buildingsTotals(idx) {
 }
 
 async function applyBuildingTotals(idx) {
-  const p = projects[idx];
-  if (!p) return;
+  const p0 = projects[idx];
+  if (!p0) return;
+  const pid = p0.projectId;
   const t = buildingsTotals(idx);
   if (!t.count) { showToast('אין בניינים להחלה', 'error'); return; }
   if (t.signed > t.units) { showToast('סך החתומים גדול מסך היחידות — תקן את הבניינים', 'error'); return; }
+  const seenUnits = Number(p0.units) || 0, seenSigned = Number(p0.signed) || 0;
   const okConfirm = await appConfirm(
     `לעדכן את סיכומי הפרויקט לפי ${t.count} הבניינים?\n\n` +
-    `יחידות: ${p.units || 0} ← ${t.units}\n` +
-    `חתומים: ${p.signed || 0} ← ${t.signed}`
+    `יחידות: ${p0.units || 0} ← ${t.units}\n` +
+    `חתומים: ${p0.signed || 0} ← ${t.signed}`
   );
   if (!okConfirm) return;
-  const prev = { units: p.units, signed: p.signed };
-  p.units = t.units;
-  p.signed = t.signed;
-  const ok = await saveProjectsToCloud();
-  if (!ok) { p.units = prev.units; p.signed = prev.signed; showToast('השמירה נכשלה', 'error'); return; }
-  logActivity(p.name, 'edit', 'בניינים', `${t.signed}/${t.units}`, `סיכומי הפרויקט עודכנו לפי ${t.count} בניינים`);
-  renderBuildingsModalBody();
+  let pname = '';
+  const res = await commitProjectsChange(cand => {
+    const cp = cand.find(x => x.projectId === pid);
+    if (!cp) return 'הפרויקט לא נמצא עוד — לא בוצע שינוי';
+    const bs = (Array.isArray(cp.buildings) ? cp.buildings : []);
+    const units = bs.reduce((a, b) => a + (Number(b.units) || 0), 0), signed = bs.reduce((a, b) => a + (Number(b.signed) || 0), 0);
+    if (bs.length !== t.count || units !== t.units || signed !== t.signed || (Number(cp.units) || 0) !== seenUnits || (Number(cp.signed) || 0) !== seenSigned)
+      return 'נתוני הבניינים או הפרויקט השתנו מאז שנפתח חלון האישור — לא בוצע שינוי. בדוק ונסה שוב';
+    cp.units = t.units; cp.signed = t.signed; pname = cp.name;
+  });
+  if (res.status !== 'success') { reportCommitFailure(res, 'השמירה נכשלה'); return; }
+  logActivity(pname, 'edit', 'בניינים', `${t.signed}/${t.units}`, `סיכומי הפרויקט עודכנו לפי ${t.count} בניינים`);
+  try { renderBuildingsModalBody(); } catch (e) {}
   renderAll();
   showToast('סיכומי הפרויקט עודכנו ✓');
 }
@@ -8455,7 +8965,7 @@ function openSigHistory(idx) {
             <input id="sigHistExpected" type="date" value="${toInputDate(p.expectedMajorityDate||'')}" style="width:100%;padding:7px 10px;border:1px solid var(--gray-line);border-radius:7px;font-family:Heebo,sans-serif;font-size:12px;direction:ltr"></div>
         </div>
         <input id="sigHistNote" placeholder="סיבת דחייה / הערה (אם רלוונטי)" style="width:100%;padding:7px 10px;border:1px solid var(--gray-line);border-radius:7px;font-family:Heebo,sans-serif;font-size:12px;margin-bottom:8px;direction:rtl">
-        <button onclick="saveSigHistoryEntry(${idx}, this.closest('[style*=fixed]'))" style="font-family:Heebo,sans-serif;font-size:12px;font-weight:700;padding:9px 20px;background:var(--navy);color:white;border:none;border-radius:8px;cursor:pointer;width:100%">שמור עדכון</button>
+        <button onclick="saveSigHistoryEntry(${idx}, this.closest('[style*=fixed]'), '${escA(projects[idx].projectId)}')" style="font-family:Heebo,sans-serif;font-size:12px;font-weight:700;padding:9px 20px;background:var(--navy);color:white;border:none;border-radius:8px;cursor:pointer;width:100%">שמור עדכון</button>
       </div>
     </div>`;
   document.body.appendChild(overlay);
@@ -8483,8 +8993,11 @@ async function clearExpectedDate(idx) {
   logActivity(name, 'edit', 'צפי רוב דרוש', null, 'צפי רוב דרוש נמחק');
 }
 
-async function saveSigHistoryEntry(idx, overlay) {
+async function saveSigHistoryEntry(idx, overlay, pid) {
+  // the dialog was opened for a project by position; make sure it is still that project
+  if (pid && (!projects[idx] || projects[idx].projectId !== pid)) idx = projects.findIndex(x => x.projectId === pid);
   const p = projects[idx];
+  if (!p) { showToast('הפרויקט לא נמצא עוד — לא בוצע עדכון', 'error'); return; }
   const raw = document.getElementById('sigHistSigned')?.value;
   // NOTE: `parseInt(...) || p.signed` used to make 0 impossible. Parse explicitly.
   const parsed = parseInt(raw, 10);
@@ -9459,10 +9972,12 @@ async function _loadProjectsCritical() {
 
   // ── Commit point: epoch verified, adopt data + rev TOGETHER ──
   if (stale()) return false;
+  const _idsBefore = projects.map(p => p && p.projectId);
   projectsRowId = rowId;
   projectsRev = rev;
   projects = list;
   projectIdsNeedPersist = needIds;
+  try { rebindProjectIndexes(_idsBefore); } catch (e) { console.warn('rebind failed', e); }
 
   // Persist generated ids via the INTERNAL path (gate stays closed to users).
   if (projectIdsNeedPersist) {
@@ -9480,6 +9995,37 @@ async function _loadProjectsCritical() {
   updateSyncStatus('synced');
   endLoad(epoch);
   return true;
+}
+
+// Open panels remember their project by POSITION, and their buttons were rendered with positions.
+// When a reload changes the order of the projects (one was added, removed or moved by someone
+// else), the remembered positions are re-pointed by projectId and those panels are closed, so a
+// click can never act on a different project than the one the user is looking at.
+function rebindProjectIndexes(idsBefore) {
+  if (!idsBefore.length) return;                                  // first load of the session
+  const idsNow = projects.map(p => p && p.projectId);
+  if (idsBefore.length === idsNow.length && idsBefore.every((x, i) => x === idsNow[i])) return;
+  const re = i => { if (i === null || i === undefined || i < 0) return i; const j = idsBefore[i] ? idsNow.indexOf(idsBefore[i]) : -1; return j >= 0 ? j : null; };
+  const was = { t: tenantsProjIdx, n: activeNoteIdx, b: activeBuildingIdx, d: docsProjectIdx, p: portalProjIdx };
+  tenantsProjIdx = re(tenantsProjIdx); activeNoteIdx = re(activeNoteIdx); activeBuildingIdx = re(activeBuildingIdx);
+  docsProjectIdx = re(docsProjectIdx); portalProjIdx = re(portalProjIdx);
+  const moved = { t: was.t !== tenantsProjIdx, n: was.n !== activeNoteIdx, b: was.b !== activeBuildingIdx, d: was.d !== docsProjectIdx, p: was.p !== portalProjIdx };
+  const anyMoved = idsBefore.some((x, i) => x !== idsNow[i]);     // some existing project changed position (a project added at the end moves nothing)
+  const sel = document.getElementById('tenantsProjectFilter');
+  if (sel && sel.value !== '') { const j = re(Number(sel.value)); sel.value = (j === null || j === undefined) ? '' : String(j); }
+  let closed = false;
+  // a panel is closed only if the position IT was rendered with now points elsewhere
+  const panels = [['buildingsModal', 'b'], ['notesPanelOverlay', 'n'], ['companyDocsOverlay', 'd'], ['tenantOverlay', 't'], ['tenantCallOverlay', 't'],
+                  ['tenantNoteOverlay', 't'], ['tabuOverlay', 't'], ['portalOverlay', 'p'], ['qvOverlay', '*']];
+  panels.forEach(([id, k]) => {
+    if (!(k === '*' ? anyMoved : moved[k])) return;
+    const el = document.getElementById(id); if (!el) return;
+    const open = el.classList.contains('open') || el.style.display === 'flex' || el.style.display === 'block';
+    if (!open) return;
+    el.classList.remove('open'); if (el.style.display === 'flex' || el.style.display === 'block') el.style.display = 'none';
+    closed = true;
+  });
+  if (closed) { document.body.style.overflow = ''; showToast('רשימת הפרויקטים עודכנה על ידי משתמש אחר — החלון הפתוח נסגר. פתח אותו מחדש', 'error'); }
 }
 
 // Public entry point: acquires the shared lock, then runs the critical section.
@@ -9605,6 +10151,10 @@ async function saveProjectsToCloudEx({ internal = false, data, baseRev } = {}) {
     }
     const base = Number.isFinite(baseRev) ? baseRev : projectsRev;   // revision the candidate was built on
     const gen  = dataGeneration;
+    // A caller that changed the live array and passed no candidate: freeze its change NOW. Otherwise a
+    // load already waiting in the queue would replace the array first, and the save would then send
+    // the freshly loaded data — without the change — and still report success.
+    if (data === undefined) data = JSON.parse(JSON.stringify(projects));
     // §1: route through the single shared lock so this can never overlap with
     // ANY other save or load (saveProjectsToCloudEx, atomicSave, a background
     // refresh, a backup restore — all of them go through the same queue).
@@ -9774,8 +10324,9 @@ async function doLogin() {
       if (okLoad === false) { showToast('טעינת הנתונים נכשלה — רענן את הדף', 'error'); return; }
       await loadNegotiationsFromCloud();
       renderAll();
+      loadPendingTaskSync();
       loadTasks();
-      setInterval(() => { if (currentRole) loadTasks(); }, 5 * 60 * 1000);
+      if (!window.__tasksTimer) window.__tasksTimer = setInterval(() => { if (currentRole) loadTasks(); }, 5 * 60 * 1000);
       setInterval(updateSyncTime, 60000);
       // Show the change-password modal AFTER data is loaded (so dashboard isn't empty behind it)
       if (data[0].must_change) {
@@ -9893,6 +10444,7 @@ function doLogout() {
   currentUserId = null;
   currentUsername = null;
   canDeleteDocs = false;
+  resetTasksSession(); pendingTaskSync = []; try { renderSyncPending(); } catch (e) {}
   projects = [];
   negotiations = [];
   projectsRowId = null;
@@ -10186,18 +10738,28 @@ function renderCompanies() {
 }
 
 async function toggleCompanyFlag(i, field) {
-  const p = projects[i];
+  const p0 = projects[i];
+  if (!p0) return;
+  const pid = p0.projectId, was = !!p0[field];
   const label = ({ hasStamp:'חותמת', hasBankAccount:'חשבון בנק', hasFoundersAgreement:'הסכם מייסדים' })[field] || field;
-  if (p[field]) {
-    const sure = await appConfirm(`להוריד את הסימון של "${label}" עבור ${p.companyName || p.name}?`);
-    if (!sure) return;
-  }
-  const prev = !!p[field];
-  p[field] = !p[field];
-  renderCompanies();
-  const ok = await saveProjectsToCloud();
-  if (!ok) { p[field] = prev; renderCompanies(); showToast('השמירה נכשלה', 'error'); return; }
-  logActivity(p.name, 'edit', label, p[field] ? 'הוסדר ✓' : 'בוטל', `סטטוס ${label} עודכן`);
+  if (opBusy.has('flag:' + pid + field)) return;
+  opBusy.add('flag:' + pid + field);
+  try {
+    if (was) {
+      const sure = await appConfirm(`להוריד את הסימון של "${label}" עבור ${p0.companyName || p0.name}?`);
+      if (!sure) return;
+    }
+    let pname = '';
+    const res = await commitProjectsChange(cand => {
+      const cp = cand.find(x => x.projectId === pid);
+      if (!cp) return 'הפרויקט לא נמצא עוד — לא בוצע שינוי';
+      if (!!cp[field] !== was) return 'הסימון כבר שונה בינתיים — לא בוצע שינוי';
+      cp[field] = !was; pname = cp.name;
+    });
+    if (res.status !== 'success') { reportCommitFailure(res, 'השמירה נכשלה'); renderCompanies(); return; }
+    renderCompanies();
+    logActivity(pname, 'edit', label, !was ? 'הוסדר ✓' : 'בוטל', `סטטוס ${label} עודכן`);
+  } finally { opBusy.delete('flag:' + pid + field); }
 }
 
 function copyCompanyInfo(btn, text) {
@@ -10289,7 +10851,7 @@ async function saveCompaniesEditor() {
 }
 
 // ── App Version Check ─────────────────────────────────────
-const APP_VERSION = 108; // bump on every release
+const APP_VERSION = 109; // bump on every release
 let versionOk = true;
 
 async function checkAppVersion() {
@@ -10683,19 +11245,25 @@ async function deleteCompanyDoc(di) {
 
   // 1) The server removes the REFERENCE (it checks the delete permission itself). The file is
   //    touched only after that — a failed call can never leave a record pointing to nothing.
-  let out = null, sent = false;
+  // After the server removed the reference, BOTH tables are loaded again inside the same lock
+  // (unlocked helpers — we already hold it): loading projects closes the negotiations gate, and
+  // only a real negotiations load may open it again. No flag is ever set by hand.
+  let out = null, sent = false, okP = null, okN = null;
   await withDataLock(async () => {
     const res = await callRpc('delete_company_doc', { p_project_id: pid, p_path: path });
     sent = true;
     out = res && res.ok ? await res.json().catch(() => null) : null;
-    if (out && out.ok) await _loadProjectsCritical();          // pick up the new revision
+    if (out && out.ok) {
+      okP = await _loadProjectsCritical();          // pick up the new revision
+      if (okP) okN = await _loadNegotiationsCritical();
+    }
   });
   if (out && out.error === 'forbidden') { showToast('אין לך הרשאה למחוק מסמכים', 'error'); return; }
   let removed = !!(out && out.ok);
   if (!removed && sent) {
     // Ambiguous (timeout / lost answer): ask the server whether the reference is gone.
     const linked = await verifyFileLinked(pid, path, 'companyDocs');
-    if (linked === false) { removed = true; const ok = await loadProjectsFromCloud(); if (ok) await loadNegotiationsFromCloud(); }
+    if (linked === false) { removed = true; okP = await loadProjectsFromCloud(); if (okP) okN = await loadNegotiationsFromCloud(); }
     else if (linked === null) { showToast('לא ידוע אם המסמך הוסר (בעיית תקשורת) — רענן את הדף ובדוק', 'error'); renderDocsList(); return; }
   }
   if (!removed) { showToast('הסרת המסמך נכשלה — המסמך לא נמחק', 'error'); renderDocsList(); return; }
@@ -10703,9 +11271,13 @@ async function deleteCompanyDoc(di) {
   //    unreferenced (invisible, harmless) and is queued for a checked retry.
   if (!(await _deleteStoredFile(path))) _queueOrphanFile(pid, path);
   logActivity(pname, 'delete', 'מסמך חברה', dname, 'המסמך נמחק');
-  renderDocsList();
-  renderCompanies();
-  showToast('המסמך נמחק ✓');
+  // the open list is tied to a position — point it at the same project again after the reload
+  const di2 = projects.findIndex(x => x.projectId === pid);
+  if (di2 >= 0) docsProjectIdx = di2;
+  try { renderDocsList(); renderCompanies(); } catch (e) {}
+  if (!okP) showToast('המסמך נמחק, אך רענון הנתונים נכשל — רענן את הדף לפני המשך העבודה', 'error');
+  else if (!okN) showToast('המסמך נמחק ✓ · רענון נתוני המו"מ נכשל, ולכן שמירה בלשונית המו"מ חסומה עד רענון הדף', 'error');
+  else showToast('המסמך נמחק ✓');
 }
 
 // ── Report (דוח דיירים שטרם חתמו) ────────────────────────────
@@ -10913,10 +11485,10 @@ async function saveNegotiationsCandidate(candidate, beforeState) {
   // here. Re-assigning the caller's own `candidate` reference would risk
   // aliasing (if the caller ever mutates it afterward, e.g. a fire-and-forget
   // `.then()` caller further down the same function).
-  if (res.status === 'error') {
-    negotiations = prevNegs;           // plain failure → restore what we had
-  }
-  // conflict → cloud version already loaded; do NOT touch it
+  // The live array was never changed by the candidate, so there is nothing to put back — and an
+  // older copy must never be written over whatever is live now (a reload, or a logout, may have
+  // happened while the save was waiting).
+  void prevNegs;
   return res;
 }
 
@@ -11305,21 +11877,21 @@ async function fabPickProject(title) {
 async function fabQuickNote() {
   closeFabMenu();
   const pi = await fabPickProject('📝 הערה מהירה — בחר פרויקט');
-  if (pi === null) return;
+  if (pi === null || !projects[pi]) return;
+  const pid = projects[pi].projectId;
   const text = await appPrompt(`הערה חדשה לפרויקט "${projects[pi].name}":`);
   if (!text || !text.trim()) return;
-  const before = JSON.parse(JSON.stringify(projects[pi].notes || []));
-  if (!projects[pi].notes) projects[pi].notes = [];
   const today = new Date();
   const dateStr = `${String(today.getDate()).padStart(2,'0')}/${String(today.getMonth()+1).padStart(2,'0')}/${today.getFullYear()}`;
-  projects[pi].notes.push({ text: text.trim(), date: dateStr });
-  const ok = await saveProjectsToCloud();
-  if (!ok) {
-    projects[pi].notes = before;
-    showToast('שמירת ההערה נכשלה', 'error');
-    return;
-  }
-  logActivity(projects[pi].name, 'note_add', 'הערה', text.trim().slice(0,60), 'נוספה מהנייד');
+  let pname = '';
+  const res = await commitProjectsChange(cand => {
+    const cp = cand.find(x => x.projectId === pid);
+    if (!cp) return 'הפרויקט לא נמצא עוד — ההערה לא נשמרה';
+    if (!Array.isArray(cp.notes)) cp.notes = [];
+    cp.notes.push({ text: text.trim(), date: dateStr }); pname = cp.name;
+  });
+  if (res.status !== 'success') { reportCommitFailure(res, 'שמירת ההערה נכשלה'); return; }
+  logActivity(pname, 'note_add', 'הערה', text.trim().slice(0,60), 'נוספה מהנייד');
   renderAll();
   showToast('ההערה נשמרה ✓');
 }
@@ -11338,47 +11910,44 @@ async function fabQuickRefuser() {
 async function fabQuickSig() {
   closeFabMenu();
   const pi = await fabPickProject('✍️ עדכון חתימות — בחר פרויקט');
-  if (pi === null) return;
-  const p = projects[pi];
-  const units = Number(p.units) || 0;
-  const val = await appPrompt(`כמה חתמו בסה"כ בפרויקט "${p.name}"? (כרגע: ${p.signed} מתוך ${units})`, String(p.signed));
+  if (pi === null || !projects[pi]) return;
+  const p0 = projects[pi], pid = p0.projectId;
+  const shownSigned = Number(p0.signed) || 0, shownUnits = Number(p0.units) || 0;
+  const val = await appPrompt(`כמה חתמו בסה"כ בפרויקט "${p0.name}"? (כרגע: ${p0.signed} מתוך ${shownUnits})`, String(p0.signed));
   if (val === null) return;
 
   const num = parseInt(val, 10);
   if (!Number.isFinite(num)) { showToast('מספר לא תקין', 'error'); return; }
   if (num < 0) { showToast('מספר החתומים לא יכול להיות שלילי', 'error'); return; }
-  if (units && num > units) { showToast(`מספר החתומים לא יכול לעלות על ${units} יחידות`, 'error'); return; }
+  if (shownUnits && num > shownUnits) { showToast(`מספר החתומים לא יכול לעלות על ${shownUnits} יחידות`, 'error'); return; }
 
-  // Snapshot BOTH the count and the full history for rollback
-  const prevSigned = Number(p.signed) || 0;
-  const snapHistory = Array.isArray(p.sigHistory) ? JSON.parse(JSON.stringify(p.sigHistory)) : [];
-
-  if (!Array.isArray(p.sigHistory)) p.sigHistory = [];
-  p.sigHistory.push({
-    date: new Date().toLocaleDateString('he-IL',{day:'2-digit',month:'2-digit',year:'numeric'}),
-    signed: num,
-    units,                       // required — its absence caused NaN%/undefined in the history
-    by: currentUsername || '',
-    note: 'עודכן מהנייד'
+  let pname = '', reachedBefore = false;
+  const res = await commitProjectsChange(cand => {
+    const cp = cand.find(x => x.projectId === pid);
+    if (!cp) return 'הפרויקט לא נמצא עוד — לא בוצע עדכון';
+    // the number was typed against what was on screen; if that moved, the user must look again
+    if ((Number(cp.signed) || 0) !== shownSigned || (Number(cp.units) || 0) !== shownUnits)
+      return 'מספר החתומים או היחידות בפרויקט השתנה בינתיים — לא בוצע עדכון. בדוק ונסה שוב';
+    reachedBefore = majorityInfo(cp).reached; pname = cp.name;
+    if (!Array.isArray(cp.sigHistory)) cp.sigHistory = [];
+    cp.sigHistory.push({
+      date: new Date().toLocaleDateString('he-IL',{day:'2-digit',month:'2-digit',year:'numeric'}),
+      signed: num,
+      units: shownUnits,           // required — its absence caused NaN%/undefined in the history
+      by: currentUsername || '',
+      note: 'עודכן מהנייד'
+    });
+    cp.signed = num;
   });
-  p.signed = num;
-
-  const ok = await saveProjectsToCloud();
-  if (!ok) {
-    p.signed = prevSigned;
-    p.sigHistory = snapHistory;
-    showToast('השמירה נכשלה — לא בוצע עדכון', 'error');
-    return;
-  }
+  if (res.status !== 'success') { reportCommitFailure(res, 'השמירה נכשלה — לא בוצע עדכון'); return; }
 
   // Only after a confirmed save: log, render, notify
-  logActivity(p.name, 'sig_update', 'חתימות', `${num}/${units}`, `עודכן מהנייד (היה ${prevSigned})`);
+  logActivity(pname, 'sig_update', 'חתימות', `${num}/${shownUnits}`, `עודכן מהנייד (היה ${shownSigned})`);
   renderAll();
-  showToast(`עודכן: ${num}/${units} חתימות ✓`);
+  showToast(`עודכן: ${num}/${shownUnits} חתימות ✓`);
 
-  if (units && !majorityInfo({...p, signed: prevSigned}).reached && majorityInfo({...p, signed: num}).reached && typeof notifyMajorityReached === 'function') {
-    notifyMajorityReached(p);
-  }
+  const pNow = projects.find(x => x.projectId === pid);
+  if (shownUnits && pNow && !reachedBefore && majorityInfo(pNow).reached && typeof notifyMajorityReached === 'function') notifyMajorityReached(pNow);
 }
 
 // ══════════ REFUSERS v2 — full management ══════════
@@ -11591,7 +12160,8 @@ function openRefuserModal(projIdx, refIdx) {
     // §4/§5: read from the MERGED list without writing anything; keep identity
     r = effectiveRefusers(projects[projIdx])[refIdx];
     if (!r) return;
-    refuserEditCtx = { projectId, refId: r.refId, isNew: false, fp: refuserFingerprintOf(r) };
+    refuserEditCtx = { projectId, refId: r.refId, isNew: false, fp: refuserFingerprintOf(r),
+                       origNext: String(r.nextAction || '').trim(), origNextDate: r.nextActionDate || '' };
   } else {
     refuserEditCtx = { projectId, refId: null, isNew: true, fp: '' };
   }
@@ -11706,6 +12276,18 @@ async function saveRefuser() {
   if (!entry.name) { showToast('יש להזין שם דייר', 'error'); return; }
   if (!canWriteProjects()) { showToast('המערכת בטעינה — נסה שוב בעוד רגע', 'error'); return; }
   delete entry._derived;
+  // The next action is mirrored from its task. If the user did not touch these two fields, the
+  // record's CURRENT values win — so a form opened earlier can neither undo a newer change made
+  // on the task, nor bring back the action of a task that was cancelled or done meanwhile.
+  if (hitRec && entry.nextAction === (refuserEditCtx.origNext || '') && entry.nextActionDate === (refuserEditCtx.origNextDate || '')) {
+    entry.nextAction = String(hitRec.nextAction || '').trim();
+    entry.nextActionDate = hitRec.nextActionDate || '';
+    entry.nextActionTaskId = hitRec.nextActionTaskId || '';
+  } else if (!entry.nextAction) {
+    entry.nextActionTaskId = '';
+  } else if (!(hitRec && hitRec.nextAction && hitRec.nextActionTaskId)) {
+    entry.nextActionTaskId = newTaskId();        // a new action → its task gets this id (no duplicate on retry)
+  }
 
   let justSigned = false, logMsg, tenantLog = null;
   if (hitRec) {
@@ -11764,71 +12346,91 @@ async function saveRefuser() {
 
   // `projects` is now exactly `candidateAll` (saveProjectsToCloudEx set it).
   const p = projects.find(x => x.projectId === refuserEditCtx.projectId);
+  const savedPid = refuserEditCtx.projectId, savedRid = entry.refId || entry.tenantKey;
   logActivity(p.name, logMsg[0], 'דייר שטרם חתם', entry.name, logMsg[1]);
-  syncRefuserTask(p, entry);   // the "next action" is a task for the tenant-relations manager
   if (tenantLog) logActivity(p.name, 'edit', 'דייר', tenantLog[0], tenantLog[1]);
   closeRefuserModal();
   renderRefusers();
   if (tenantLog) { try { renderTenants(); } catch(e) {} }
+  // The "next action" is a task for the tenant-relations manager. Wait for the result: a failure
+  // here must be seen, and is kept for "השלם סנכרון" — it is never hidden behind a success message.
+  const sy = await syncRefuserTask(savedPid, savedRid);
+  if (sy.status !== 'ok' && sy.status !== 'none') {
+    addPendingTaskSync({ kind: 'refsync', pid: savedPid, rid: savedRid });
+    showToast(sy.status === 'unknown' ? 'הדייר נשמר, אך לא ידוע אם המשימה עודכנה (בעיית תקשורת) — לחץ "השלם סנכרון"'
+                                      : 'הדייר נשמר, אך המשימה לא עודכנה — לחץ "השלם סנכרון"', 'error', true);
+  } else if (sy.status === 'ok') {
+    try { renderRefusers(); renderTasks(); refreshTaskViews(); } catch (e) {}
+    if (sy.cleared) showToast('הדייר נשמר. המשימה של הפעולה הבאה כבר נסגרה, ולכן הפעולה הוסרה מהכרטיס — אם היא עדיין נדרשת, הזן אותה מחדש', 'info');
+    else if (Date.now() - (window.__conflictToastAt || 0) < 2500) showToast('הדייר והמשימה נשמרו ✓');   // replaces a "do it again" notice that no longer applies
+  }
 
   // The signature-COUNT bump is a separate, user-confirmed operation, clearly
-  // distinct from the tenant update above, which already succeeded. It too
-  // is built on an isolated clone.
-  if (justSigned && p) {
-    const req = requiredSignatures(p);
-    const bump = await appConfirm(`${entry.name} סומן כחתם (נשמר ✓).\n\nלעדכן גם את מספר החתומים בפרויקט מ-${p.signed} ל-${(Number(p.signed)||0)+1}?\n(נדרשות ${req} חתימות לרוב)`);
+  // distinct from the tenant update above, which already succeeded. Everything is
+  // located again by projectId AFTER the dialog, on the then-current data.
+  const pNow = projects.find(x => x.projectId === savedPid);
+  if (justSigned && pNow) {
+    const req = requiredSignatures(pNow);
+    const shown = Number(pNow.signed) || 0;
+    const bump = await appConfirm(`${entry.name} סומן כחתם (נשמר ✓).\n\nלעדכן גם את מספר החתומים בפרויקט מ-${shown} ל-${shown + 1}?\n(נדרשות ${req} חתימות לרוב)`);
     if (bump) {
-      if (!canWriteProjects()) { showToast('המערכת בטעינה — עדכן את מונה החתימות מלשונית מצב חתימות', 'error'); return; }
-      const units = Number(p.units) || 0;
-      const before = Number(p.signed) || 0;
-      const after = units ? Math.min(before + 1, units) : before + 1;
-      if (after === before) { showToast('מספר החתומים כבר שווה למספר היחידות', 'error'); return; }
-
-      const bumpAll = JSON.parse(JSON.stringify(projects));
-      const bp = bumpAll.find(x => x.projectId === refuserEditCtx.projectId);
-      if (!bp) { showToast('הפרויקט לא נמצא עוד', 'error'); return; }
-      if (!Array.isArray(bp.sigHistory)) bp.sigHistory = [];
-      bp.sigHistory.push({ date: new Date().toLocaleDateString('he-IL',{day:'2-digit',month:'2-digit',year:'numeric'}),
-        signed: after, units, by: currentUsername || '', note: `עודכן לאחר חתימת ${entry.name}` });
-      bp.signed = after;
-
-      const r2 = await saveProjectsToCloudEx({ data: bumpAll });
+      let before = 0, after = 0, units = 0, pname = '', reachedBefore = false;
+      const r2 = await commitProjectsChange(cand => {
+        const bp = cand.find(x => x.projectId === savedPid);
+        if (!bp) return 'הפרויקט לא נמצא עוד — מונה החתימות לא עודכן';
+        units = Number(bp.units) || 0; before = Number(bp.signed) || 0; pname = bp.name;
+        if (before !== shown) return 'מספר החתומים בפרויקט השתנה בינתיים — המונה לא עודכן. בדוק בלשונית מצב חתימות';
+        after = units ? Math.min(before + 1, units) : before + 1;
+        if (after === before) return 'מספר החתומים כבר שווה למספר היחידות';
+        reachedBefore = majorityInfo(bp).reached;
+        if (!Array.isArray(bp.sigHistory)) bp.sigHistory = [];
+        bp.sigHistory.push({ date: new Date().toLocaleDateString('he-IL',{day:'2-digit',month:'2-digit',year:'numeric'}),
+          signed: after, units, by: currentUsername || '', note: `עודכן לאחר חתימת ${entry.name}` });
+        bp.signed = after;
+      });
       if (r2.status !== 'success') {
-        // Nothing was ever written to live `projects` — nothing to undo either way.
-        showToast(r2.status === 'conflict'
-          ? 'הדייר נשמר, אך מונה החתימות לא עודכן בגלל שינוי מקביל — בדוק בלשונית מצב חתימות'
-          : 'עדכון מונה החתימות נכשל (הדייר עצמו נשמר)', 'error');
+        if (r2.status === 'conflict') showToast('הדייר נשמר, אך מונה החתימות לא עודכן בגלל שינוי מקביל — בדוק בלשונית מצב חתימות', 'error');
+        else reportCommitFailure(r2, 'עדכון מונה החתימות נכשל (הדייר עצמו נשמר)');
         return;
       }
-      logActivity(bp.name, 'edit', 'חתימות', `${after}/${units}`, `עודכן לאחר חתימת ${entry.name}`);
+      logActivity(pname, 'edit', 'חתימות', `${after}/${units}`, `עודכן לאחר חתימת ${entry.name}`);
       renderAll();
-      const req2 = requiredSignatures(units);
-      if (units && !majorityInfo({...bp, signed: before}).reached && majorityInfo({...bp, signed: after}).reached && typeof notifyMajorityReached === 'function') notifyMajorityReached(bp);
+      const bpNow = projects.find(x => x.projectId === savedPid);
+      if (units && bpNow && !reachedBefore && majorityInfo(bpNow).reached && typeof notifyMajorityReached === 'function') notifyMajorityReached(bpNow);
     }
   }
 }
 
 async function deleteRefuser(projIdx, refIdx) {
-  const p = projects[projIdx];
-  const merged = effectiveRefusers(p);
-  const r = merged[refIdx];
-  if (!r) return;
-  if (r.tenantKey) {
+  const p0 = projects[projIdx];
+  const r0 = p0 && effectiveRefusers(p0)[refIdx];
+  if (!r0) return;
+  if (r0.tenantKey) {
     showToast('דייר זה מגיע מרשימת הדיירים — סמן אותו כחתם או מחק אותו בלשונית "דיירים"', 'error');
     return;
   }
-  if (!await appConfirm(`למחוק את ${r.name} מרשימת הדיירים שטרם חתמו?`)) return;
-  if (!canWriteProjects()) { showToast('המערכת בטעינה — נסה שוב בעוד רגע', 'error'); return; }
-  const before = JSON.parse(JSON.stringify(p.refusers || []));
-  p.refusers = (p.refusers || []).filter(x => x.refId !== r.refId);   // by identity
-  const res = await saveProjectsToCloudEx();
-  if (res.status !== 'success') {
-    if (res.status !== 'conflict') { p.refusers = before; showToast('המחיקה נכשלה', 'error'); }
-    renderRefusers();
-    return;
-  }
-  logActivity(p.name, 'delete', 'דייר שטרם חתם', r.name, 'הוסר מהרשימה');
+  const pid = p0.projectId, rid = r0.refId, name = r0.name, fp = refuserFingerprintOf(r0);
+  if (!await appConfirm(`למחוק את ${name} מרשימת הדיירים שטרם חתמו?`)) return;
+  let pname = '';
+  const res = await commitProjectsChange(cand => {
+    const cp = cand.find(x => x.projectId === pid);
+    if (!cp) return 'הפרויקט לא נמצא עוד — לא בוצע שינוי';
+    const rec = (cp.refusers || []).find(x => x.refId === rid);
+    if (!rec) return 'הדייר כבר אינו ברשימה — לא בוצע שינוי';
+    if (refuserFingerprintOf(rec) !== fp) return 'פרטי הדייר השתנו מאז שנפתח חלון האישור — המחיקה לא בוצעה. בדוק ונסה שוב';
+    cp.refusers = cp.refusers.filter(x => x.refId !== rid); pname = cp.name;
+  });
+  if (res.status !== 'success') { reportCommitFailure(res, 'המחיקה נכשלה'); renderRefusers(); return; }
+  logActivity(pname, 'delete', 'דייר שטרם חתם', name, 'הוסר מהרשימה');
   renderRefusers();
+  // the record is gone → its open "next action" task (if any) must not stay behind
+  try {
+    const open = await fetchTaskRows(`ref_key=eq.${encodeURIComponent(pid + ':' + rid)}&status=eq.open`);
+    let left = 0;
+    for (const o of open) { const w = await taskPatch(o.id, { status: 'cancelled' }, { ifStatus: 'open' }); if (w.status !== 'ok') left++; }
+    if (open.length) { renderTasks(); refreshTaskViews(); }
+    if (left) showToast('הדייר הוסר, אך המשימה הפתוחה שלו לא בוטלה — בטל אותה מלשונית המשימות', 'error', true);
+  } catch (e) { showToast('הדייר הוסר, אך לא ניתן היה לבדוק אם נשארה לו משימה פתוחה — בדוק בלשונית המשימות', 'error', true); }
 }
 
 // ── Criticality: does this project's majority depend on its refusers? ──
@@ -12240,26 +12842,28 @@ async function saveQuickLog() {
 
 // ── Toggle "letter sent" — confirm before REMOVING to avoid misclicks ──
 async function toggleRefuserLetter(pi, ri) {
-  const p = projects[pi];
-  const r = effectiveRefusers(p)[ri];
-  if (!r) return;
-  if (r.letterSent) {
-    const sure = await appConfirm(`להוריד את הסימון "נשלח מכתב" עבור ${r.name}?`);
+  const p0 = projects[pi];
+  const r0 = p0 && effectiveRefusers(p0)[ri];
+  if (!r0) return;
+  const pid = p0.projectId, rid = r0.refId, was = !!r0.letterSent, name = r0.name;
+  if (was) {
+    const sure = await appConfirm(`להוריד את הסימון "נשלח מכתב" עבור ${name}?`);
     if (!sure) return;
   }
-  if (!canWriteProjects()) { showToast('המערכת בטעינה — נסה שוב בעוד רגע', 'error'); return; }
-  // Candidate on a copy — derived rows materialise only here, at save time
-  const before = JSON.parse(JSON.stringify(p.refusers || []));
-  const cand = JSON.parse(JSON.stringify(r));
-  cand.letterSent = !r.letterSent;
-  upsertRefuserRecord(p, cand);
+  let pname = '';
+  const res = await commitProjectsChange(cand => {
+    const cp = cand.find(x => x.projectId === pid);
+    if (!cp) return 'הפרויקט לא נמצא עוד — לא בוצע שינוי';
+    // derived rows (an unsigned tenant with no handling record yet) materialise only here, at save time
+    const cur = effectiveRefusers(cp).find(x => x.refId === rid);
+    if (!cur) return 'הדייר כבר אינו ברשימה — לא בוצע שינוי';
+    if (!!cur.letterSent !== was) return 'הסימון כבר שונה בינתיים — לא בוצע שינוי';
+    const rec = JSON.parse(JSON.stringify(cur)); rec.letterSent = !was;
+    upsertRefuserRecord(cp, rec); pname = cp.name;
+  });
+  if (res.status !== 'success') { reportCommitFailure(res, 'השמירה נכשלה'); renderRefusers(); return; }
   renderRefusers();
-  const res = await saveProjectsToCloudEx();
-  if (res.status !== 'success') {
-    if (res.status !== 'conflict') { p.refusers = before; renderRefusers(); showToast('השמירה נכשלה', 'error'); }
-    return;
-  }
-  logActivity(p.name, 'edit', 'דייר שטרם חתם', cand.name, cand.letterSent ? 'נשלח מכתב לדייר ✓' : 'בוטל סימון מכתב');
+  logActivity(pname, 'edit', 'דייר שטרם חתם', name, !was ? 'נשלח מכתב לדייר ✓' : 'בוטל סימון מכתב');
 }
 
 
