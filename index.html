@@ -2318,6 +2318,28 @@
   .dl-form { padding:18px 22px; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
   .dl-form .full { grid-column:1 / -1; }
   .dl-chk { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:var(--navy); }
+  .dl-kpis { display:grid; grid-template-columns:repeat(6,1fr); gap:10px; margin:14px 0 4px; }
+  .dl-kpi { font-family:Heebo,sans-serif; display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:12px 14px; border-radius:12px; border:1.5px solid #d8e0ee; background:#fff; color:var(--navy); text-align:right; }
+  button.dl-kpi { cursor:pointer; } button.dl-kpi:hover { background:#f6f9ff; } .dl-kpi.on { border-color:var(--navy); box-shadow:0 0 0 2px rgba(15,31,61,.12); }
+  .dl-kpi b { font-size:26px; font-weight:800; line-height:1.1; } .dl-kpi span { font-size:12.5px; font-weight:600; color:#475569; }
+  .dl-kpi.k-late { background:#fef2f2; border-color:#fecaca; } .dl-kpi.k-late b { color:#b91c1c; }
+  .dl-kpi.k-soon { background:#fff7ed; border-color:#fed7aa; } .dl-kpi.k-soon b { color:#c2410c; }
+  .dl-kpi.info { background:#f8fafc; } .dl-kpi.k-todo b { color:#1e40af; }
+  .dl-sec { margin-top:20px; }
+  .dl-sec-h { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:14.5px; font-weight:800; color:var(--navy); padding:6px 2px; border-bottom:2px solid #e6edf9; }
+  .dl-sec-h > span { font-size:12px; font-weight:600; color:#64748b; } .dl-sec-tools { margin-inline-start:auto; display:flex; gap:6px; flex-wrap:wrap; }
+  .dl-ptable { display:flex; flex-direction:column; }
+  .dl-prow { font-family:Heebo,sans-serif; display:grid; grid-template-columns:minmax(200px,1.3fr) minmax(150px,.8fr) minmax(260px,2fr) 130px; gap:12px; align-items:center; padding:10px 8px; border:none; border-bottom:1px solid #eef2f8; background:#fff; text-align:right; cursor:pointer; color:var(--navy); border-inline-start:4px solid transparent; }
+  .dl-prow:hover { background:#f6f9ff; } .dl-prow.has-late { border-inline-start-color:#dc2626; } .dl-prow.has-soon { border-inline-start-color:#f59e0b; }
+  .dl-pname { font-size:14px; font-weight:700; } .dl-pname i { display:block; font-style:normal; font-size:11.5px; font-weight:500; color:#64748b; }
+  .dl-pcount { display:flex; gap:6px; flex-wrap:wrap; } .dl-pcount em { font-style:normal; font-size:12px; font-weight:700; padding:2px 8px; border-radius:6px; background:#f1f5f9; color:#64748b; }
+  .dl-pcount em.late { background:#fee2e2; color:#991b1b; } .dl-pcount em.soon { background:#ffedd5; color:#9a3412; } .dl-pcount em.todo { background:#e8effd; color:#1e40af; }
+  .dl-pnext { display:flex; gap:8px; align-items:center; min-width:0; } .dl-pnext u { text-decoration:none; font-size:12.5px; color:#475569; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dl-panch { font-size:12px; color:#64748b; text-align:left; }
+  .dl-todo { font-family:Heebo,sans-serif; display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; width:100%; padding:10px 8px; border:none; border-bottom:1px solid #eef2f8; background:#fff; text-align:right; cursor:pointer; color:var(--navy); font-size:13.5px; }
+  .dl-todo:hover { background:#f6f9ff; } .dl-todo span { color:#475569; }
+  @media (max-width:900px) { .dl-kpis { grid-template-columns:repeat(3,1fr); } .dl-prow { grid-template-columns:1fr; gap:5px; } .dl-panch { text-align:right; } .dl-pnext u { white-space:normal; } }
+  @media (max-width:420px) { .dl-kpis { grid-template-columns:repeat(2,1fr); } }
   @media (max-width:700px) {
     .dl-row { flex-wrap:wrap; gap:6px 10px; } .dl-count { flex:1 0 100%; flex-direction:row; align-items:center; }
     .dl-acts { flex:1 0 100%; justify-content:flex-start; } .dl-acts button { min-height:40px; padding:8px 12px; }
@@ -3086,6 +3108,7 @@
 <!-- TAB: Dashboard -->
 <div class="tab-page active" id="tab-dashboard">
   <div id="tasksDueBanner" class="tasks-due-banner" style="display:none"></div>
+  <div id="dlDueBanner" class="tasks-due-banner" style="display:none"></div>
 
   <!-- KPIs -->
   <div class="kpi-grid">
@@ -5761,7 +5784,7 @@ const dlProjName = p => (p && (p.name || p.projectName || p.address)) || '';
 const dlCanWrite = () => ['admin', 'editor', 'lawyer'].includes(currentRole);
 
 function resetDeadlinesSession() {
-  dlLoadEpoch++; dlMutSeq++; dlRows = []; dlLoaded = false; dlStale = false; dlBusy.clear(); dlEditId = null; dlUsers = null; dlAnchorsOpen = null; dlProject = ''; dlFilter = 'active';
+  dlLoadEpoch++; dlMutSeq++; dlRows = []; dlLoaded = false; dlStale = false; dlBusy.clear(); dlEditId = null; dlUsers = null; dlAnchorsOpen = null; dlProject = ''; dlFilter = 'active'; dlBoard = 'act'; dlMine = false;
   try { updateDeadlinesBadge(); } catch (e) {}
 }
 // ── date maths ──
@@ -5877,8 +5900,18 @@ function dlUrgent() {
   return out.sort((x, y) => x.due < y.due ? -1 : x.due > y.due ? 1 : 0);
 }
 function updateDeadlinesBadge() {
-  const u = dlUrgent().filter(x => x.left <= 30); const late = u.filter(x => x.left < 0).length;
+  const u = dlUrgent().filter(x => x.left <= 60); const late = u.filter(x => x.left < 0).length;
   document.querySelectorAll('.dl-badge').forEach(b => { b.textContent = u.length; b.style.display = (u.length && currentRole) ? 'inline-flex' : 'none'; b.classList.toggle('late', late > 0); });
+  const ban = document.getElementById('dlDueBanner');
+  if (ban) {
+    if (!currentRole || !u.length) ban.style.display = 'none';
+    else {
+      const mine = u.filter(x => x.r.owner === currentUsername).length;
+      ban.style.display = 'flex';
+      ban.innerHTML = `<span>⏱ מועדי הסכם: ${late ? `<b style="color:#b91c1c">${late}</b> באיחור` : ''}${late && u.length - late ? ' · ' : ''}${u.length - late ? `<b>${u.length - late}</b> ב-60 הימים הקרובים` : ''}${mine ? ` · מתוכם <b>${mine}</b> באחריותך` : ''}</span>
+        <button type="button" onclick="dlProject='';dlBoard='act';mobileNavTo('deadlines',null);renderDeadlines()">ללוח המועדים ←</button>`;
+    }
+  }
 }
 
 // ── rendering ──
@@ -5944,15 +5977,8 @@ function renderDeadlines() {
   if (!dlLoaded) { box.innerHTML = `<div class="task-empty">${dlStale ? 'טעינת המועדים נכשלה' : 'טוען מועדים…'}</div>`; if (sum) sum.textContent = ''; return; }
   const q = (document.getElementById('dlSearch')?.value || '').trim();
   const hit = r => !q || [r.title, r.clause, r.owner, r.project_name, r.grp, r.anchor_text, r.note].some(v => v && String(v).includes(q));
-  if (!dlProject) {                                   // cross-project: what is coming up
-    const u = dlUrgent().filter(x => hit(x.r));
-    const late = u.filter(x => x.left < 0).length, soon = u.filter(x => x.left >= 0 && x.left <= 30).length;
-    if (sum) sum.textContent = `${u.length} מועדים עם תאריך · ${late} באיחור · ${soon} ב-30 הימים הקרובים`;
-    const cache = {};
-    box.innerHTML = u.length ? u.slice(0, 200).map(x => dlRowHtml(x.r, cache[x.r.project_id] || (cache[x.r.project_id] = dlAnchorsOf(x.r.project_id)), true)).join('')
-      : `<div class="task-empty">אין עדיין מועדים עם תאריך. בחר פרויקט, והזן את תאריכי אירועי המפתח כדי להפעיל את השעונים.</div>`;
-    return;
-  }
+  document.querySelectorAll('[data-dlf]').forEach(b => b.style.display = dlProject ? '' : 'none');
+  if (!dlProject) { dlRenderBoard(box, sum, hit); return; }
   const anchors = dlAnchorsOf(dlProject);
   const mine = dlRows.filter(r => r.project_id === dlProject);
   const dls = mine.filter(r => r.kind !== 'anchor');
@@ -5976,6 +6002,75 @@ function renderDeadlines() {
     show.sort((a, b) => (a.seq || 0) - (b.seq || 0)).forEach(r => { const g = r.grp || 'כללי'; if (!(g in idx)) { idx[g] = groups.length; groups.push({ g, rows: [] }); } groups[idx[g]].rows.push(r); });
     html += groups.map(G => `<div class="dl-group"><div class="dl-group-h">${escH(G.g)} <span>${G.rows.length}</span></div>${G.rows.map(r => dlRowHtml(r, anchors, false)).join('')}</div>`).join('');
   }
+  box.innerHTML = html;
+}
+// ── v111: the all-projects board — what needs attention, across every project ──
+const DL_SOON = 60;                       // days: a dated deadline this close counts as "approaching"
+let dlBoard = 'act', dlMine = false;
+function dlBoardStats() {
+  const all = dlUrgent();
+  return dlProjectsForSelect().map(p => {
+    const pid = p.projectId, rows = dlRows.filter(r => r.project_id === pid);
+    const an = rows.filter(r => r.kind === 'anchor').sort((a, b) => (a.seq || 0) - (b.seq || 0)), missing = an.filter(a => !a.anchor_date);
+    const dated = all.filter(x => x.r.project_id === pid);
+    return { p, pid, name: dlProjName(p), n: rows.length - an.length, dated: dated.length,
+      late: dated.filter(x => x.left < 0).length, soon: dated.filter(x => x.left >= 0 && x.left <= DL_SOON).length,
+      next: dated.find(x => x.left >= 0) || null, worst: dated[0] || null,
+      anAll: an.length, anSet: an.length - missing.length, nextAnchor: missing[0] || null, noOwner: dated.filter(x => !x.r.owner).length };
+  }).sort((a, b) => (b.late - a.late) || (b.soon - a.soon) || ((a.n ? 0 : 1) - (b.n ? 0 : 1)) ||
+      ((a.worst ? a.worst.due : '9999') < (b.worst ? b.worst.due : '9999') ? -1 : 1));
+}
+function setDeadlinesBoard(f) { dlBoard = f; renderDeadlines(); }
+function toggleDeadlinesMine() { dlMine = !dlMine; renderDeadlines(); }
+function dlRenderBoard(box, sum, hit) {
+  const stats = dlBoardStats();
+  const u = dlUrgent().filter(x => (!dlMine || x.r.owner === currentUsername) && hit(x.r));
+  const late = u.filter(x => x.left < 0), soon = u.filter(x => x.left >= 0 && x.left <= DL_SOON), later = u.filter(x => x.left > DL_SOON);
+  const noDl = stats.filter(s => !s.n), anMissing = stats.reduce((t, s) => t + (s.anAll - s.anSet), 0), noOwner = stats.reduce((t, s) => t + s.noOwner, 0);
+  if (sum) sum.textContent = `${stats.length} פרויקטים · ${u.length} מועדים עם תאריך · ${late.length} באיחור · ${soon.length} ב-${DL_SOON} הימים הקרובים`;
+  const tile = (key, n, label, cls) => `<button type="button" class="dl-kpi ${cls}${dlBoard === key ? ' on' : ''}" onclick="setDeadlinesBoard('${key}')"><b>${n}</b><span>${label}</span></button>`;
+  const info = (n, label, cls) => `<div class="dl-kpi info ${n ? cls : ''}"><b>${n}</b><span>${label}</span></div>`;
+  let html = `<div class="dl-kpis">
+      ${tile('late', late.length, 'באיחור', late.length ? 'k-late' : '')}
+      ${tile('soon', soon.length, `ב-${DL_SOON} הימים הקרובים`, soon.length ? 'k-soon' : '')}
+      ${tile('later', later.length, `מעבר ל-${DL_SOON} יום`, '')}
+      ${info(anMissing, 'אירועי מפתח בלי תאריך', 'k-todo')}
+      ${info(noOwner, 'מועדים פעילים בלי אחראי', 'k-todo')}
+      ${info(noDl.length, 'פרויקטים בלי מועדים', 'k-todo')}
+    </div>`;
+  // 1. one line per project
+  const pill = x => { if (!x) return '<span class="dl-pill wait">אין שעון פעיל</span>'; const n = x.left, c = n < 0 ? 'late' : n <= 30 ? 'soon' : n <= 90 ? 'near' : 'ok';
+    return `<span class="dl-pill ${c}">${n < 0 ? `באיחור ${-n} ימים` : n === 0 ? 'היום' : `נותרו ${n} ימים`}</span>`; };
+  html += `<div class="dl-sec"><div class="dl-sec-h">מבט על לפי פרויקט <span>ממוין לפי דחיפות · לחיצה פותחת את הפרויקט</span></div>
+    <div class="dl-ptable">${stats.map(s => { const x = s.worst && s.worst.left < 0 ? s.worst : s.next;
+      return `<button type="button" class="dl-prow${s.late ? ' has-late' : s.soon ? ' has-soon' : ''}" onclick="document.getElementById('dlProjectSel').value='${escA(s.pid)}';setDeadlinesProject('${escA(s.pid)}')">
+        <span class="dl-pname">${escH(s.name)}<i>${escH(s.p.status || '')}</i></span>
+        ${s.n ? `<span class="dl-pcount">${s.late ? `<em class="late">${s.late} באיחור</em>` : ''}${s.soon ? `<em class="soon">${s.soon} מתקרבים</em>` : ''}${!s.late && !s.soon ? '<em>אין דחופים</em>' : ''}</span>
+          <span class="dl-pnext">${pill(x)}<u>${x ? escH(x.r.title) : (s.dated ? 'כל המועדים עם תאריך טופלו' : 'לא הוזנו תאריכי אירועי מפתח')}</u></span>
+          <span class="dl-panch" title="אירועי מפתח שהוזן להם תאריך">${s.anSet}/${s.anAll} אירועי מפתח</span>`
+        : `<span class="dl-pcount"><em class="todo">טרם נטענו מועדים מההסכם</em></span><span class="dl-pnext"></span><span class="dl-panch"></span>`}
+      </button>`; }).join('') || '<div class="task-empty">אין פרויקטים בשלב רוב דרוש ומעלה</div>'}</div></div>`;
+  // 2. the deadlines themselves
+  const list = dlBoard === 'late' ? late : dlBoard === 'soon' ? soon : dlBoard === 'later' ? later : dlBoard === 'all' ? u : late.concat(soon);
+  const title = dlBoard === 'late' ? 'מועדים באיחור' : dlBoard === 'soon' ? `מועדים ב-${DL_SOON} הימים הקרובים` : dlBoard === 'later' ? `מועדים מעבר ל-${DL_SOON} יום` : dlBoard === 'all' ? 'כל המועדים עם תאריך' : 'דורש טיפול — באיחור ומתקרבים';
+  const cache = {};
+  html += `<div class="dl-sec"><div class="dl-sec-h">${title} <span>${list.length}</span>
+      <span class="dl-sec-tools"><button type="button" class="filter-btn${dlBoard === 'act' ? ' active' : ''}" onclick="setDeadlinesBoard('act')">דורש טיפול</button>
+      <button type="button" class="filter-btn${dlBoard === 'all' ? ' active' : ''}" onclick="setDeadlinesBoard('all')">כל המועדים</button>
+      <button type="button" class="filter-btn${dlMine ? ' active' : ''}" onclick="toggleDeadlinesMine()" aria-pressed="${dlMine}">רק שלי</button></span></div>
+    ${list.length ? list.slice(0, 300).map(x => dlRowHtml(x.r, cache[x.r.project_id] || (cache[x.r.project_id] = dlAnchorsOf(x.r.project_id)), true)).join('')
+      : `<div class="task-empty">${dlMine ? 'אין מועדים שאתה האחראי עליהם בסינון הזה' : u.length ? 'אין מועדים בסינון הזה' : 'אין עדיין מועדים עם תאריך — ראה "מה צריך לעשות" למטה'}</div>`}</div>`;
+  // 3. what has to be done so the clocks can run
+  const todo = [];
+  stats.forEach(s => {
+    const open = `onclick="document.getElementById('dlProjectSel').value='${escA(s.pid)}';setDeadlinesProject('${escA(s.pid)}')"`;
+    if (!s.n) todo.push(`<button type="button" class="dl-todo" ${open}><b>${escH(s.name)}</b><span>טרם נטענו מועדים מההסכם</span></button>`);
+    else {
+      if (s.anAll - s.anSet) todo.push(`<button type="button" class="dl-todo" ${open}><b>${escH(s.name)}</b><span>${s.anAll - s.anSet} אירועי מפתח בלי תאריך — הבא בתור: ${escH(s.nextAnchor.title)}</span></button>`);
+      if (s.noOwner) todo.push(`<button type="button" class="dl-todo" ${open}><b>${escH(s.name)}</b><span>${s.noOwner === 1 ? 'מועד פעיל אחד' : s.noOwner + ' מועדים פעילים'} בלי אחראי</span></button>`);
+    }
+  });
+  html += `<div class="dl-sec"><div class="dl-sec-h">מה צריך לעשות <span>${todo.length}</span></div>${todo.join('') || '<div class="task-empty">אין פעולות פתוחות</div>'}</div>`;
   box.innerHTML = html;
 }
 function setDeadlinesFilter(f) { dlFilter = f; renderDeadlines(); }
@@ -11334,7 +11429,7 @@ async function saveCompaniesEditor() {
 }
 
 // ── App Version Check ─────────────────────────────────────
-const APP_VERSION = 110; // bump on every release
+const APP_VERSION = 111; // bump on every release
 let versionOk = true;
 
 async function checkAppVersion() {
