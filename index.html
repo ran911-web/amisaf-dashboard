@@ -2282,6 +2282,47 @@
   .task-btn { white-space:nowrap; font-family:Heebo,sans-serif; font-size:12px; font-weight:700; padding:6px 11px; border-radius:8px; border:1.5px solid #d8e0ee; background:white; color:var(--navy); cursor:pointer; }
   .task-btn.done { background:#16a34a; border-color:#16a34a; color:white; }
   .task-btn.cancel { color:#b91c1c; border-color:#fecaca; background:#fef2f2; }
+  /* v110: מועדי הסכם */
+  .dl-anchors { margin:14px 0 6px; padding:14px 16px; background:#f6f9ff; border:1.5px solid #dbe6fb; border-radius:12px; }
+  .dl-anchors-h { font-size:14px; font-weight:800; color:var(--navy); cursor:pointer; padding:2px 0; }
+  .dl-anchors[open] .dl-anchors-h { margin-bottom:10px; }
+  .dl-anchors-h span { font-size:12px; font-weight:500; color:#64748b; margin-inline-start:8px; }
+  .dl-anchors-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; }
+  .dl-anchor { display:flex; flex-direction:column; gap:5px; padding:9px 11px; background:#fff; border:1.5px solid #d8e0ee; border-radius:10px; font-size:13px; font-weight:600; color:var(--navy); }
+  .dl-anchor.set { border-color:#86c5a0; background:#f3fbf6; }
+  .dl-anchor i { font-style:normal; font-weight:500; font-size:11px; color:#64748b; margin-inline-start:4px; }
+  .dl-anchor input { font-family:Heebo,sans-serif; font-size:14px; padding:6px 8px; border:1.5px solid #d8e0ee; border-radius:8px; direction:ltr; text-align:right; background:#fff; }
+  .dl-group { margin-top:16px; }
+  .dl-group-h { font-size:13px; font-weight:800; color:var(--navy); padding:6px 2px; border-bottom:2px solid #e6edf9; }
+  .dl-group-h span { font-weight:600; color:#64748b; font-size:12px; margin-inline-start:6px; }
+  .dl-row { display:flex; gap:14px; align-items:flex-start; padding:11px 4px; border-bottom:1px solid #eef2f8; }
+  .dl-row.st-done .dl-title, .dl-row.st-na .dl-title { color:#94a3b8; }
+  .dl-count { flex:0 0 132px; display:flex; flex-direction:column; align-items:flex-start; gap:3px; }
+  .dl-pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:12.5px; font-weight:800; white-space:nowrap; }
+  .dl-pill.late { background:#fee2e2; color:#991b1b; } .dl-pill.soon { background:#ffedd5; color:#9a3412; }
+  .dl-pill.near { background:#fef9c3; color:#854d0e; } .dl-pill.ok { background:#dcfce7; color:#166534; }
+  .dl-pill.wait, .dl-pill.na { background:#eef2f8; color:#64748b; font-weight:600; } .dl-pill.done { background:#e0e7ff; color:#3730a3; }
+  .dl-due { font-size:11.5px; color:#64748b; padding-inline-start:4px; }
+  .dl-main { flex:1; min-width:0; }
+  .dl-title { font-size:14px; font-weight:600; color:var(--navy); line-height:1.45; }
+  .dl-proj { display:inline-block; font-size:11.5px; font-weight:800; color:#1e40af; background:#e8effd; border-radius:6px; padding:1px 7px; }
+  .dl-meta { display:flex; flex-wrap:wrap; gap:5px 10px; align-items:center; margin-top:4px; font-size:12px; color:#475569; }
+  .dl-tag { padding:1px 8px; border-radius:6px; font-weight:700; font-size:11.5px; background:#e8effd; color:#1e40af; }
+  .dl-tag.p-own, .dl-tag.p-ownright { background:#f1f5f9; color:#475569; } .dl-tag.p-devright { background:#ecfdf5; color:#047857; } .dl-tag.p-bank, .dl-tag.p-both { background:#f5f3ff; color:#5b21b6; }
+  .dl-clause { color:#64748b; } .dl-owner.none { color:#b45309; }
+  .dl-unver { padding:1px 7px; border-radius:6px; background:#fff7ed; color:#9a3412; border:1px solid #fed7aa; font-size:11px; font-weight:700; }
+  .dl-note { margin-top:4px; font-size:12px; color:#64748b; }
+  .dl-acts { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; flex:0 0 auto; }
+  .dl-acts button { font-family:Heebo,sans-serif; font-size:12px; font-weight:700; padding:6px 10px; border-radius:8px; border:1.5px solid #d8e0ee; background:#fff; color:var(--navy); cursor:pointer; min-height:32px; }
+  .dl-acts button:hover { background:#f1f5fd; }
+  .dl-form { padding:18px 22px; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .dl-form .full { grid-column:1 / -1; }
+  .dl-chk { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:var(--navy); }
+  @media (max-width:700px) {
+    .dl-row { flex-wrap:wrap; gap:6px 10px; } .dl-count { flex:1 0 100%; flex-direction:row; align-items:center; }
+    .dl-acts { flex:1 0 100%; justify-content:flex-start; } .dl-acts button { min-height:40px; padding:8px 12px; }
+    .dl-form { grid-template-columns:1fr; }
+  }
   .task-empty { padding:28px; text-align:center; color:var(--gray-4); font-size:14px; }
   .task-lbl { font-size:12px; font-weight:700; color:#64748b; display:block; margin-bottom:5px; }
   .task-inp { width:100%; padding:10px 12px; border:1.5px solid #d8e0ee; border-radius:9px; font-family:Heebo,sans-serif; font-size:15px; direction:rtl; outline:none; box-sizing:border-box; background:white; }
@@ -2370,6 +2411,7 @@
   <button class="tab-btn" onclick="switchTab('tenants',this);renderTenants()"><svg class="tab-ico" viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-4 0-8 2-8 4.5V21h16v-2.5C20 16 16 14 12 14z"/></svg>דיירים</button>
   <button class="tab-btn" onclick="switchTab('refusers',this);renderRefusers()"><svg class="tab-ico" viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zM4.9 12a7.1 7.1 0 0111.2-5.8L6.2 16.1A7 7 0 014.9 12zm7.1 7.1c-1.6 0-3.1-.5-4.3-1.4L17.8 7.6A7.1 7.1 0 0112 19.1z"/></svg>דיירים שטרם חתמו</button>
   <button class="tab-btn" onclick="switchTab('tasks',this);loadTasks()"><svg class="tab-ico" viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M19 3h-4.2A3 3 0 009.2 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V5a2 2 0 00-2-2zm-7 0a1 1 0 110 2 1 1 0 010-2zm-1.5 14L6 12.5l1.4-1.4 3.1 3.1 6.1-6.1L18 9.5 10.5 17z"/></svg>משימות<span class="tasks-badge" style="display:none"></span></button>
+  <button class="tab-btn" onclick="switchTab('deadlines',this);renderDeadlines();loadDeadlines()"><svg class="tab-ico" viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 18a8 8 0 110-16 8 8 0 010 16zm.5-13h-1.5v6l5.2 3.1.8-1.2-4.5-2.7V7z"/></svg>מועדי הסכם<span class="tasks-badge dl-badge" style="display:none"></span></button>
   <button class="tab-btn admin-only" onclick="switchTab('activity',this);loadCentralActivity()"><svg class="tab-ico" viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M13 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V10l-7-7zm0 2.5L17.5 10H13V5.5zM8 13h8v2H8v-2zm0 4h8v2H8v-2z"/></svg>יומן פעילות מרכזי</button>
   <button class="tab-btn admin-only" onclick="switchTab('settings',this)"><svg class="tab-ico" viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M19.4 13a7.8 7.8 0 000-2l2-1.6a.5.5 0 00.1-.6l-1.9-3.3a.5.5 0 00-.6-.2l-2.4 1a7.3 7.3 0 00-1.7-1l-.4-2.5a.5.5 0 00-.5-.4h-3.8a.5.5 0 00-.5.4l-.4 2.5c-.6.2-1.2.6-1.7 1l-2.4-1a.5.5 0 00-.6.2L2.5 8.8a.5.5 0 00.1.6L4.6 11a7.8 7.8 0 000 2l-2 1.6a.5.5 0 00-.1.6l1.9 3.3c.1.2.4.3.6.2l2.4-1c.5.4 1.1.8 1.7 1l.4 2.5c0 .2.2.4.5.4h3.8c.3 0 .5-.2.5-.4l.4-2.5c.6-.2 1.2-.6 1.7-1l2.4 1c.2.1.5 0 .6-.2l1.9-3.3a.5.5 0 00-.1-.6L19.4 13zM12 15.5a3.5 3.5 0 110-7 3.5 3.5 0 010 7z"/></svg>הגדרות</button>
 </div>
@@ -2408,6 +2450,7 @@
   <button onclick="mobileNavTo('tenants',null);renderTenants();closeMobileMore()"><svg class="tab-ico" viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zm0 2c-4 0-8 2-8 4.5V21h16v-2.5C20 16 16 14 12 14z"/></svg>דיירים</button>
   <button onclick="mobileNavTo('refusers',null);renderRefusers();closeMobileMore()"><svg class="tab-ico" viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zM4.9 12a7.1 7.1 0 0111.2-5.8L6.2 16.1A7 7 0 014.9 12zm7.1 7.1c-1.6 0-3.1-.5-4.3-1.4L17.8 7.6A7.1 7.1 0 0112 19.1z"/></svg>דיירים שטרם חתמו</button>
   <button onclick="mobileNavTo('tasks',null);loadTasks();closeMobileMore()"><svg class="tab-ico" viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M19 3h-4.2A3 3 0 009.2 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V5a2 2 0 00-2-2zm-7 0a1 1 0 110 2 1 1 0 010-2zm-1.5 14L6 12.5l1.4-1.4 3.1 3.1 6.1-6.1L18 9.5 10.5 17z"/></svg>משימות<span class="tasks-badge" style="display:none"></span></button>
+  <button onclick="mobileNavTo('deadlines',null);renderDeadlines();loadDeadlines();closeMobileMore()"><svg class="tab-ico" viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 18a8 8 0 110-16 8 8 0 010 16zm.5-13h-1.5v6l5.2 3.1.8-1.2-4.5-2.7V7z"/></svg>מועדי הסכם<span class="tasks-badge dl-badge" style="display:none"></span></button>
   <button class="admin-only" onclick="mobileNavTo('activity',null);loadCentralActivity();closeMobileMore()">📜 יומן פעילות</button>
   <button class="admin-only" onclick="mobileNavTo('settings',null);closeMobileMore()"><svg class="tab-ico" viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M19.4 13a7.8 7.8 0 000-2l2-1.6a.5.5 0 00.1-.6l-1.9-3.3a.5.5 0 00-.6-.2l-2.4 1a7.3 7.3 0 00-1.7-1l-.4-2.5a.5.5 0 00-.5-.4h-3.8a.5.5 0 00-.5.4l-.4 2.5c-.6.2-1.2.6-1.7 1l-2.4-1a.5.5 0 00-.6.2L2.5 8.8a.5.5 0 00.1.6L4.6 11a7.8 7.8 0 000 2l-2 1.6a.5.5 0 00-.1.6l1.9 3.3c.1.2.4.3.6.2l2.4-1c.5.4 1.1.8 1.7 1l.4 2.5c0 .2.2.4.5.4h3.8c.3 0 .5-.2.5-.4l.4-2.5c.6-.2 1.2-.6 1.7-1l2.4 1c.2.1.5 0 .6-.2l1.9-3.3a.5.5 0 00-.1-.6L19.4 13zM12 15.5a3.5 3.5 0 110-7 3.5 3.5 0 010 7z"/></svg>הגדרות</button>
 </div>
@@ -3357,6 +3400,57 @@
     <div style="padding:14px 22px;border-top:1.5px solid #e6edf9;display:flex;gap:10px;justify-content:flex-start">
       <button type="button" id="taskDlgSave" onclick="saveTaskDialog()" style="font-family:Heebo,sans-serif;font-size:14px;font-weight:700;padding:10px 22px;border-radius:9px;border:none;background:#2563eb;color:#fff;cursor:pointer">שמור</button>
       <button type="button" onclick="closeTaskDialog()" style="font-family:Heebo,sans-serif;font-size:14px;font-weight:600;padding:10px 18px;border-radius:9px;border:1.5px solid #d8e0ee;background:white;color:var(--navy);cursor:pointer">ביטול</button>
+    </div>
+  </div>
+</div>
+
+<div class="tab-page" id="tab-deadlines">
+  <div class="table-card">
+    <div class="card-head">
+      <div><div class="card-title">מועדי הסכם</div><div id="dlSummary" style="font-size:12px;color:var(--gray-4);margin-top:3px"></div></div>
+      <div class="filter-row" style="flex-wrap:wrap">
+        <select id="dlProjectSel" onchange="setDeadlinesProject(this.value)" aria-label="פרויקט" style="font-family:Heebo,sans-serif;font-size:13px;font-weight:600;padding:7px 10px;border:1.5px solid var(--gray-line);border-radius:8px;max-width:320px;background:white;color:var(--navy)"></select>
+        <input type="text" id="dlSearch" placeholder="🔍 חיפוש מועד, סעיף, אחראי..." oninput="renderDeadlines()" style="font-family:Heebo,sans-serif;font-size:12px;padding:7px 12px;border:1.5px solid var(--gray-line);border-radius:8px;min-width:180px">
+        <button class="filter-btn active" data-dlf="active" onclick="setDeadlinesFilter('active')">שעון פעיל</button>
+        <button class="filter-btn" data-dlf="all" onclick="setDeadlinesFilter('all')">הכל</button>
+        <button class="filter-btn" data-dlf="unver" onclick="setDeadlinesFilter('unver')">לא אומתו</button>
+        <button class="filter-btn" data-dlf="done" onclick="setDeadlinesFilter('done')">בוצעו</button>
+        <button class="filter-btn dl-proj-only" onclick="openDeadlineDialog()" style="background:var(--navy);color:white;border-color:var(--navy);display:none">➕ מועד חדש</button>
+        <button class="filter-btn dl-proj-only admin-only" onclick="dlPickImport()" style="display:none">📥 טעינה מקובץ</button>
+        <input type="file" id="dlImportFile" accept=".json,application/json" style="display:none" onchange="dlImportFile(this)">
+      </div>
+    </div>
+    <div id="dlStaleNote" class="tasks-due-banner" style="display:none;margin:12px 18px 0"></div>
+    <div id="dlList" style="padding:6px 18px 18px"><div class="task-empty">טוען מועדים…</div></div>
+  </div>
+</div>
+
+<div id="dlDlgOverlay" onclick="if(event.target===this)closeDeadlineDialog()" style="display:none;position:fixed;inset:0;background:rgba(15,31,61,.6);z-index:1100;align-items:center;justify-content:center;padding:16px">
+  <div role="dialog" aria-modal="true" aria-labelledby="dlDlgTitle" style="background:white;border-radius:16px;width:min(600px,95vw);max-height:92vh;overflow-y:auto;box-shadow:0 26px 66px rgba(15,31,61,.4)">
+    <div style="padding:16px 22px;background:var(--navy);color:white;border-radius:16px 16px 0 0;display:flex;justify-content:space-between;align-items:center">
+      <div id="dlDlgTitle" style="font-size:16px;font-weight:800">מועד חדש</div>
+      <button type="button" onclick="closeDeadlineDialog()" aria-label="סגור" style="background:rgba(255,255,255,.2);border:none;width:32px;height:32px;border-radius:8px;font-size:20px;cursor:pointer;color:white">×</button>
+    </div>
+    <div class="dl-form">
+      <div class="full"><label class="task-lbl" for="dlDlgName">המועד</label><textarea id="dlDlgName" rows="2" class="task-inp"></textarea></div>
+      <div><label class="task-lbl" for="dlDlgKind">סוג</label><select id="dlDlgKind" class="task-inp"></select></div>
+      <div><label class="task-lbl" for="dlDlgParty">על מי</label><select id="dlDlgParty" class="task-inp"></select></div>
+      <div><label class="task-lbl" for="dlDlgNum">פרק הזמן (מספר שלילי = לפני האירוע)</label><input id="dlDlgNum" type="number" class="task-inp" style="direction:ltr;text-align:right"></div>
+      <div><label class="task-lbl" for="dlDlgUnit">יחידה</label><select id="dlDlgUnit" class="task-inp"></select></div>
+      <div><label class="task-lbl" for="dlDlgAnchor">נספר מאירוע מפתח</label><select id="dlDlgAnchor" class="task-inp"></select></div>
+      <div><label class="task-lbl" for="dlDlgFrom">נספר מ- (נוסח ההסכם)</label><input id="dlDlgFrom" class="task-inp"></div>
+      <div><label class="task-lbl" for="dlDlgClause">סעיף / עמוד</label><input id="dlDlgClause" class="task-inp"></div>
+      <div><label class="task-lbl" for="dlDlgOwner">אחראי</label><div id="dlDlgOwnerWrap"></div></div>
+      <div><label class="task-lbl" for="dlDlgGrp">פרק בהסכם</label><input id="dlDlgGrp" class="task-inp"></div>
+      <div><label class="task-lbl" for="dlDlgManual">תאריך יעד ידני (גובר על החישוב)</label><input id="dlDlgManual" type="date" class="task-inp" style="direction:ltr;text-align:right"></div>
+      <div class="full"><label class="task-lbl" for="dlDlgNote">הערה</label><textarea id="dlDlgNote" rows="2" class="task-inp"></textarea></div>
+      <label class="dl-chk"><input type="checkbox" id="dlDlgVerified"> אומת מול ההסכם</label>
+      <label class="dl-chk"><input type="checkbox" id="dlDlgNa"> לא רלוונטי לפרויקט</label>
+    </div>
+    <div style="padding:14px 22px;border-top:1.5px solid #e6edf9;display:flex;gap:10px;justify-content:flex-start;align-items:center">
+      <button type="button" id="dlDlgSave" onclick="saveDeadlineDialog()" style="font-family:Heebo,sans-serif;font-size:14px;font-weight:700;padding:10px 22px;border-radius:9px;border:none;background:#2563eb;color:#fff;cursor:pointer">שמור</button>
+      <button type="button" onclick="closeDeadlineDialog()" style="font-family:Heebo,sans-serif;font-size:14px;font-weight:600;padding:10px 18px;border-radius:9px;border:1.5px solid #d8e0ee;background:white;color:var(--navy);cursor:pointer">ביטול</button>
+      <button type="button" id="dlDlgDel" onclick="deleteDeadlineFromDialog()" style="margin-inline-start:auto;font-family:Heebo,sans-serif;font-size:13px;font-weight:600;padding:9px 14px;border-radius:9px;border:1.5px solid #fecaca;background:#fff;color:#b91c1c;cursor:pointer;display:none">מחיקה</button>
     </div>
   </div>
 </div>
@@ -5649,6 +5743,394 @@ const taskHdr = (extra) => ({ apikey: SUPA_KEY, Authorization: 'Bearer ' + SUPA_
 const isoAddDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const heShort = iso => iso ? new Date(String(iso).slice(0, 10) + 'T00:00:00').toLocaleDateString('he-IL') : '';
 const TASK_SRC = { call: { icon: '📞', noun: 'שיחה' }, meeting: { icon: '🤝', noun: 'פגישה' }, refuser: { icon: '🧍', noun: 'טיפול בדייר' }, manual: { icon: '📝', noun: 'משימה ידנית' } };
+
+// ═══════════ v110: מועדי הסכם ═══════════
+// One row per deadline in the table agreement_deadlines (not inside the projects JSON).
+// Rows of kind 'anchor' are the project's key events (e.g. "קבלת טופס 4"); a deadline that names
+// an anchor_key is counted from that event's date. Rows of kind 'demand' carry their own start date.
+const DL_URL = 'https://hjlgkhfrovtpmyeczzze.supabase.co/rest/v1/agreement_deadlines';
+const DL_KIND = { clock: 'מועד עם שעון', recurring: 'מחזורי', demand: 'מתחיל מדרישה', event: 'תלוי אירוע' };
+const DL_PARTY = { dev: 'יזם', own: 'בעלים', devright: 'זכות יזם', ownright: 'זכות בעלים', bank: 'בנק', both: 'שני הצדדים' };
+const DL_UNIT = { d: 'ימים', bd: 'ימי עסקים', m: 'חודשים', y: 'שנים' };
+const DL_STATUSES = ['רוב דרוש – טיפול בסרבנים', 'הושלמו 100% חתימות', 'בביצוע'];
+let dlRows = [], dlLoaded = false, dlStale = false, dlLoadEpoch = 0, dlMutSeq = 0;
+let dlProject = '', dlFilter = 'active', dlEditId = null, dlUsers = null;
+let dlAnchorsOpen = null;   // null = decide on first render
+const dlBusy = new Set();
+const dlProjName = p => (p && (p.name || p.projectName || p.address)) || '';
+const dlCanWrite = () => ['admin', 'editor', 'lawyer'].includes(currentRole);
+
+function resetDeadlinesSession() {
+  dlLoadEpoch++; dlMutSeq++; dlRows = []; dlLoaded = false; dlStale = false; dlBusy.clear(); dlEditId = null; dlUsers = null; dlAnchorsOpen = null; dlProject = ''; dlFilter = 'active';
+  try { updateDeadlinesBadge(); } catch (e) {}
+}
+// ── date maths ──
+function dlAddPeriod(iso, num, unit) {
+  if (!iso || !num || !unit) return null;
+  const d = new Date(String(iso).slice(0, 10) + 'T12:00:00'); if (isNaN(d)) return null;
+  if (unit === 'd') d.setDate(d.getDate() + num);
+  else if (unit === 'm') { const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + num); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); }
+  else if (unit === 'y') { const day = d.getDate(), mon = d.getMonth(); d.setDate(1); d.setFullYear(d.getFullYear() + num); d.setMonth(mon); d.setDate(Math.min(day, new Date(d.getFullYear(), mon + 1, 0).getDate())); }
+  else if (unit === 'bd') {            // Sunday–Thursday; holidays are NOT taken into account
+    let left = Math.abs(num); const step = num < 0 ? -1 : 1;
+    while (left > 0) { d.setDate(d.getDate() + step); const wd = d.getDay(); if (wd !== 5 && wd !== 6) left--; }
+  } else return null;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function dlAnchorsOf(pid) { const m = {}; dlRows.forEach(r => { if (r.kind === 'anchor' && r.project_id === pid && r.anchor_key) m[r.anchor_key] = r; }); return m; }
+function dlBaseDate(r, anchors) {
+  if (r.anchor_date) return r.anchor_date;
+  const a = r.anchor_key && (anchors || dlAnchorsOf(r.project_id))[r.anchor_key];
+  return (a && a.anchor_date) || null;
+}
+function dlComputedDue(r, anchors) { return dlAddPeriod(dlBaseDate(r, anchors), r.period_num, r.period_unit); }
+const dlDue = (r, anchors) => r.due_manual ? r.due_date : (dlComputedDue(r, anchors) || null);
+function dlDaysLeft(iso) { return Math.round((new Date(iso + 'T12:00:00') - new Date(getTodayISO() + 'T12:00:00')) / 86400000); }
+
+// ── loading ──
+async function dlFetchAll(live) {
+  const out = new Map(); const PAGE = 1000; let total = null;
+  for (let off = 0; ; off += PAGE) {
+    const r = await fetch(`${DL_URL}?select=*&order=project_id.asc,seq.asc,id.asc&limit=${PAGE}&offset=${off}`, { headers: taskHdr({ Prefer: 'count=exact' }) });
+    if (live && !live()) throw new Error('stale');
+    if (r.status === 416) break;
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const rows = await r.json(); if (!Array.isArray(rows)) throw new Error('shape');
+    rows.forEach(x => { if (x && x.id) out.set(x.id, x); });
+    const cr = /\/(\d+)\s*$/.exec(r.headers.get('content-range') || ''); if (cr) total = Number(cr[1]);
+    if (rows.length < PAGE) break;
+    if (off > 50 * PAGE) throw new Error('too many');
+  }
+  if (total !== null && out.size < total) throw new Error('incomplete');
+  return [...out.values()];
+}
+async function loadDeadlines() {
+  let adopted = false;
+  for (let attempt = 0; attempt < 3 && !adopted; attempt++) {
+    const epoch = ++dlLoadEpoch, mut = dlMutSeq, gen = dataGeneration, user = currentUsername;
+    const live = () => epoch === dlLoadEpoch && gen === dataGeneration && user === currentUsername && !!currentRole;
+    let rows = null;
+    try { rows = await dlFetchAll(live); } catch (e) { rows = null; }
+    if (!live()) return dlLoaded;
+    if (rows === null) break;
+    if (mut !== dlMutSeq) continue;
+    dlRows = rows; dlLoaded = true; dlStale = false; adopted = true;
+  }
+  if (!adopted) dlStale = dlLoaded;
+  updateDeadlinesBadge();
+  if (document.getElementById('tab-deadlines')?.classList.contains('active')) renderDeadlines();
+  return dlLoaded;
+}
+// ── writes: { status:'ok', row|rows } | { status:'failed' } ──
+function dlAdopt(row, gen) {
+  if (gen !== dataGeneration || !row || !row.id) return;
+  const i = dlRows.findIndex(x => x.id === row.id); if (i >= 0) dlRows[i] = row; else dlRows.push(row);
+  dlMutSeq++;
+}
+async function dlInsert(body) {
+  const gen = dataGeneration; let r;
+  try { r = await fetch(DL_URL, { method: 'POST', headers: taskHdr({ Prefer: 'return=representation' }), body: JSON.stringify(body) }); } catch (e) { return { status: 'failed' }; }
+  if (!r.ok) return { status: 'failed', code: r.status };
+  let rows; try { rows = await r.json(); } catch (e) { return { status: 'failed' }; }
+  if (!Array.isArray(rows)) return { status: 'failed' };
+  rows.forEach(x => dlAdopt(x, gen));
+  return { status: 'ok', rows };
+}
+async function dlPatch(id, patch) {
+  const gen = dataGeneration; let r;
+  try { r = await fetch(`${DL_URL}?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', headers: taskHdr({ Prefer: 'return=representation' }), body: JSON.stringify(patch) }); } catch (e) { return { status: 'failed' }; }
+  if (!r.ok) return { status: 'failed', code: r.status };
+  let rows; try { rows = await r.json(); } catch (e) { return { status: 'failed' }; }
+  if (!Array.isArray(rows) || rows.length !== 1) return { status: 'failed', reason: 'rows' };
+  dlAdopt(rows[0], gen);
+  return { status: 'ok', row: rows[0] };
+}
+async function dlDelete(id) {
+  const gen = dataGeneration; let r;
+  try { r = await fetch(`${DL_URL}?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', headers: taskHdr({ Prefer: 'return=representation' }) }); } catch (e) { return { status: 'failed' }; }
+  if (!r.ok) return { status: 'failed' };
+  let rows; try { rows = await r.json(); } catch (e) { rows = null; }
+  if (!Array.isArray(rows) || rows.length !== 1) return { status: 'failed' };
+  if (gen === dataGeneration) { dlRows = dlRows.filter(x => x.id !== id); dlMutSeq++; }
+  return { status: 'ok' };
+}
+// Keep the stored due_date of every deadline of a project equal to what the screen shows
+// (the reminder job reads due_date from the table). Returns the number of rows that failed.
+async function dlSyncDue(pid) {
+  const anchors = dlAnchorsOf(pid); let failed = 0;
+  for (const r of dlRows.filter(x => x.project_id === pid && x.kind !== 'anchor' && !x.due_manual)) {
+    const want = dlComputedDue(r, anchors);
+    if ((r.due_date || null) !== want) { const w = await dlPatch(r.id, { due_date: want }); if (w.status !== 'ok') failed++; }
+  }
+  return failed;
+}
+
+// ── badge ──
+function dlUrgent() {
+  const byP = {}; const out = [];
+  dlRows.forEach(r => {
+    if (r.kind === 'anchor' || r.kind === 'event' || r.status !== 'open') return;
+    const a = byP[r.project_id] || (byP[r.project_id] = dlAnchorsOf(r.project_id));
+    const due = dlDue(r, a); if (!due) return;
+    out.push({ r, due, left: dlDaysLeft(due) });
+  });
+  return out.sort((x, y) => x.due < y.due ? -1 : x.due > y.due ? 1 : 0);
+}
+function updateDeadlinesBadge() {
+  const u = dlUrgent().filter(x => x.left <= 30); const late = u.filter(x => x.left < 0).length;
+  document.querySelectorAll('.dl-badge').forEach(b => { b.textContent = u.length; b.style.display = (u.length && currentRole) ? 'inline-flex' : 'none'; b.classList.toggle('late', late > 0); });
+}
+
+// ── rendering ──
+function dlPill(r, anchors) {
+  if (r.kind === 'anchor') return '';
+  if (r.status === 'done') return `<span class="dl-pill done">בוצע${r.done_at ? ' ' + heShort(r.done_at) : ''}</span>`;
+  if (r.status === 'na') return `<span class="dl-pill na">לא רלוונטי</span>`;
+  if (r.kind === 'event') return `<span class="dl-pill wait">תלוי אירוע</span>`;
+  const due = dlDue(r, anchors);
+  if (!due) return `<span class="dl-pill wait">${r.kind === 'demand' ? 'השעון לא הופעל' : 'ממתין לתאריך'}</span>`;
+  const n = dlDaysLeft(due);
+  const cls = n < 0 ? 'late' : n <= 30 ? 'soon' : n <= 90 ? 'near' : 'ok';
+  const txt = n < 0 ? `באיחור ${-n} ימים` : n === 0 ? 'היום' : n === 1 ? 'נותר יום אחד' : `נותרו ${n} ימים`;
+  return `<span class="dl-pill ${cls}" title="${escA(heShort(due))}">${txt}</span><span class="dl-due">${heShort(due)}</span>`;
+}
+function dlPeriodText(r) {
+  if (r.period_text) return r.period_text;
+  if (!r.period_num) return '';
+  return `${Math.abs(r.period_num)} ${DL_UNIT[r.period_unit] || ''}${r.period_num < 0 ? ' לפני' : ''}`;
+}
+function dlRowHtml(r, anchors, showProject) {
+  const w = dlCanWrite(), anchor = r.anchor_key && anchors[r.anchor_key];
+  const from = r.anchor_text || (anchor ? anchor.title : '');
+  const base = dlBaseDate(r, anchors);
+  const acts = !w ? '' : `<span class="dl-acts">
+      ${r.kind === 'demand' && r.status === 'open' ? `<button type="button" onclick="dlStartClock('${r.id}')">${r.anchor_date ? 'עדכון תאריך' : 'הפעל שעון'}</button>` : ''}
+      ${r.status === 'open' ? `<button type="button" onclick="dlSetStatus('${r.id}','done')">✓ בוצע</button>` : `<button type="button" onclick="dlSetStatus('${r.id}','open')">פתח מחדש</button>`}
+      <button type="button" onclick="openDeadlineDialog('${r.id}')" aria-label="עריכה">✎</button></span>`;
+  return `<div class="dl-row st-${r.status} k-${r.kind}" data-id="${r.id}">
+    <div class="dl-count">${dlPill(r, anchors)}</div>
+    <div class="dl-main">
+      <div class="dl-title">${showProject ? `<span class="dl-proj">${escH(r.project_name || '')}</span> ` : ''}${escH(r.title)}</div>
+      <div class="dl-meta">
+        ${dlPeriodText(r) ? `<span><b>${escH(dlPeriodText(r))}</b>${from ? ' · נספר מ: ' + escH(from) : ''}${base ? ' (' + heShort(base) + ')' : ''}</span>` : (from ? `<span>${escH(from)}</span>` : '')}
+        <span class="dl-tag p-${r.party || 'dev'}">${DL_PARTY[r.party] || ''}</span>
+        ${r.clause ? `<span class="dl-clause">${escH(r.clause)}</span>` : ''}
+        ${r.owner ? `<span class="dl-owner">אחראי: ${escH(r.owner)}</span>` : (r.kind !== 'event' && r.status === 'open' ? `<span class="dl-owner none">אין אחראי</span>` : '')}
+        ${r.verified ? '' : `<span class="dl-unver" title="המספר נשלף בזיהוי תווים ולא נבדק בעין מול ההסכם">לא אומת</span>`}
+      </div>
+      ${r.note ? `<div class="dl-note">${escH(r.note)}</div>` : ''}
+    </div>${acts}</div>`;
+}
+function dlProjectsForSelect() {
+  const have = new Set(dlRows.map(r => r.project_id));
+  return projects.filter(p => p && p.projectId && (DL_STATUSES.includes(p.status) || have.has(p.projectId)));
+}
+function renderDeadlines() {
+  const box = document.getElementById('dlList'); if (!box) return;
+  const sel = document.getElementById('dlProjectSel');
+  if (sel) {
+    const opts = dlProjectsForSelect();
+    if (dlProject && !opts.some(p => p.projectId === dlProject)) dlProject = '';
+    sel.innerHTML = `<option value="">כל הפרויקטים — המועדים הקרובים</option>` + opts.map(p => {
+      const n = dlRows.filter(r => r.project_id === p.projectId && r.kind !== 'anchor').length;
+      return `<option value="${escA(p.projectId)}"${p.projectId === dlProject ? ' selected' : ''}>${escH(dlProjName(p))}${n ? ` (${n})` : ' — טרם נטענו מועדים'}</option>`;
+    }).join('');
+  }
+  document.querySelectorAll('[data-dlf]').forEach(b => b.classList.toggle('active', b.dataset.dlf === dlFilter));
+  const stale = document.getElementById('dlStaleNote');
+  if (stale) { stale.style.display = dlStale ? 'flex' : 'none'; stale.innerHTML = dlStale ? '<span>⚠️ הרענון האחרון נכשל — ייתכן שהרשימה אינה מעודכנת</span><button type="button" onclick="loadDeadlines()">נסה שוב</button>' : ''; }
+  document.querySelectorAll('.dl-proj-only').forEach(e => e.style.display = (dlProject && dlCanWrite()) ? '' : 'none');
+  const sum = document.getElementById('dlSummary');
+  if (!dlLoaded) { box.innerHTML = `<div class="task-empty">${dlStale ? 'טעינת המועדים נכשלה' : 'טוען מועדים…'}</div>`; if (sum) sum.textContent = ''; return; }
+  const q = (document.getElementById('dlSearch')?.value || '').trim();
+  const hit = r => !q || [r.title, r.clause, r.owner, r.project_name, r.grp, r.anchor_text, r.note].some(v => v && String(v).includes(q));
+  if (!dlProject) {                                   // cross-project: what is coming up
+    const u = dlUrgent().filter(x => hit(x.r));
+    const late = u.filter(x => x.left < 0).length, soon = u.filter(x => x.left >= 0 && x.left <= 30).length;
+    if (sum) sum.textContent = `${u.length} מועדים עם תאריך · ${late} באיחור · ${soon} ב-30 הימים הקרובים`;
+    const cache = {};
+    box.innerHTML = u.length ? u.slice(0, 200).map(x => dlRowHtml(x.r, cache[x.r.project_id] || (cache[x.r.project_id] = dlAnchorsOf(x.r.project_id)), true)).join('')
+      : `<div class="task-empty">אין עדיין מועדים עם תאריך. בחר פרויקט, והזן את תאריכי אירועי המפתח כדי להפעיל את השעונים.</div>`;
+    return;
+  }
+  const anchors = dlAnchorsOf(dlProject);
+  const mine = dlRows.filter(r => r.project_id === dlProject);
+  const dls = mine.filter(r => r.kind !== 'anchor');
+  const timed = dls.filter(r => r.status === 'open' && r.kind !== 'event' && dlDue(r, anchors));
+  if (sum) sum.textContent = `${dls.length} מועדים · ${timed.length} עם שעון פעיל · ${dls.filter(r => !r.verified).length} לא אומתו · ${dls.filter(r => r.status === 'done').length} בוצעו`;
+  const w = dlCanWrite();
+  const aList = Object.values(anchors).sort((a, b) => (a.seq || 0) - (b.seq || 0));
+  const nSet = aList.filter(a => a.anchor_date).length;
+  if (dlAnchorsOpen === null) dlAnchorsOpen = nSet === 0 || window.innerWidth > 900;
+  let html = `<details class="dl-anchors"${dlAnchorsOpen ? ' open' : ''} ontoggle="dlAnchorsOpen=this.open"><summary class="dl-anchors-h">אירועי מפתח <span>${nSet} מתוך ${aList.length} הוזנו · הזנת תאריך מפעילה את כל המועדים שנספרים ממנו</span></summary><div class="dl-anchors-grid">` +
+    (aList.length ? aList.map(a => {
+      const dep = dls.filter(r => r.anchor_key === a.anchor_key && !r.anchor_date).length;
+      return `<label class="dl-anchor${a.anchor_date ? ' set' : ''}"><span>${escH(a.title)} <i>${dep === 1 ? 'מועד אחד' : dep + ' מועדים'}</i></span>
+        <input type="date" value="${escA(a.anchor_date || '')}" ${w ? '' : 'disabled'} onchange="dlSetAnchor('${a.id}', this.value)"></label>`;
+    }).join('') : `<div class="task-empty" style="padding:10px">לא הוגדרו אירועי מפתח לפרויקט</div>`) + `</div></details>`;
+  const show = dls.filter(r => hit(r) && (dlFilter === 'all' ? true : dlFilter === 'done' ? r.status !== 'open' : dlFilter === 'unver' ? !r.verified : (r.status === 'open' && r.kind !== 'event' && !!dlDue(r, anchors))));
+  if (!dls.length) html += `<div class="task-empty">לא נטענו מועדים לפרויקט זה.${currentRole === 'admin' ? ' אפשר לטעון קובץ מועדים שהוכן מההסכם ("טעינה מקובץ").' : ''}</div>`;
+  else if (!show.length) html += `<div class="task-empty">אין מועדים בסינון הזה</div>`;
+  else {
+    const groups = []; const idx = {};
+    show.sort((a, b) => (a.seq || 0) - (b.seq || 0)).forEach(r => { const g = r.grp || 'כללי'; if (!(g in idx)) { idx[g] = groups.length; groups.push({ g, rows: [] }); } groups[idx[g]].rows.push(r); });
+    html += groups.map(G => `<div class="dl-group"><div class="dl-group-h">${escH(G.g)} <span>${G.rows.length}</span></div>${G.rows.map(r => dlRowHtml(r, anchors, false)).join('')}</div>`).join('');
+  }
+  box.innerHTML = html;
+}
+function setDeadlinesFilter(f) { dlFilter = f; renderDeadlines(); }
+function setDeadlinesProject(v) { dlProject = v; dlAnchorsOpen = null; if (v && dlFilter === 'active' && !dlRows.some(r => r.project_id === v && r.kind === 'anchor' && r.anchor_date)) dlFilter = 'all'; renderDeadlines(); }
+
+// ── actions ──
+async function dlSetAnchor(id, value) {
+  if (!dlCanWrite() || dlBusy.has(id)) return;
+  const a = dlRows.find(x => x.id === id); if (!a) return;
+  dlBusy.add(id);
+  try {
+    const w = await dlPatch(id, { anchor_date: value || null });
+    if (w.status !== 'ok') { showToast('שמירת התאריך נכשלה — לא בוצע שינוי', 'error'); renderDeadlines(); return; }
+    const failed = await dlSyncDue(a.project_id);
+    updateDeadlinesBadge(); renderDeadlines();
+    if (failed) showToast(`התאריך נשמר, אך עדכון ${failed} מועדים נכשל — רענן ונסה שוב`, 'error', true);
+    else showToast(value ? `נשמר: ${a.title} — ${heShort(value)}` : `התאריך של "${a.title}" נמחק`);
+  } finally { dlBusy.delete(id); }
+}
+async function dlStartClock(id) {
+  const r = dlRows.find(x => x.id === id); if (!r || !dlCanWrite() || dlBusy.has(id)) return;
+  const v = await appPrompt(`מאיזה תאריך נספר המועד? (${r.anchor_text || 'תאריך הדרישה'})\nפורמט: YYYY-MM-DD. השאר ריק כדי לעצור את השעון.`, r.anchor_date || getTodayISO());
+  if (v === null || v === undefined) return;
+  const val = String(v).trim();
+  if (val && !/^\d{4}-\d{2}-\d{2}$/.test(val)) { showToast('תאריך לא תקין — לא בוצע שינוי', 'error'); return; }
+  dlBusy.add(id);
+  try {
+    const patch = { anchor_date: val || null }; if (!r.due_manual) patch.due_date = dlAddPeriod(val || null, r.period_num, r.period_unit);
+    const w = await dlPatch(id, patch);
+    if (w.status !== 'ok') { showToast('השמירה נכשלה — לא בוצע שינוי', 'error'); return; }
+    updateDeadlinesBadge(); renderDeadlines();
+  } finally { dlBusy.delete(id); }
+}
+async function dlSetStatus(id, status) {
+  const r = dlRows.find(x => x.id === id); if (!r || !dlCanWrite() || dlBusy.has(id)) return;
+  dlBusy.add(id);
+  try {
+    let patch = { status };
+    // a recurring deadline that was carried out moves on to its next round instead of closing
+    if (status === 'done' && r.kind === 'recurring' && r.recur_num && r.recur_unit) {
+      const cur = dlDue(r, dlAnchorsOf(r.project_id));
+      if (cur) patch = { status: 'open', due_manual: true, due_date: dlAddPeriod(cur, r.recur_num, r.recur_unit), last_done: getTodayISO() };
+    }
+    const w = await dlPatch(id, patch);
+    if (w.status !== 'ok') { showToast('העדכון נכשל — לא בוצע שינוי', 'error'); return; }
+    updateDeadlinesBadge(); renderDeadlines();
+    if (patch.due_manual && status === 'done') showToast(`סומן כבוצע — המועד הבא: ${heShort(patch.due_date)}`);
+  } finally { dlBusy.delete(id); }
+}
+async function dlEnsureUsers() {
+  if (dlUsers || currentRole !== 'admin') return;
+  try { const res = await callRpc('list_users'); if (res.ok) { const u = await res.json(); if (Array.isArray(u)) dlUsers = u.map(x => x.username).filter(Boolean); } } catch (e) {}
+}
+async function openDeadlineDialog(id) {
+  if (!dlCanWrite()) return;
+  const r = id ? dlRows.find(x => x.id === id) : null;
+  if (id && !r) return;
+  if (!id && !dlProject) { showToast('בחר פרויקט לפני הוספת מועד', 'error'); return; }
+  await dlEnsureUsers();
+  dlEditId = id || null;
+  const pid = r ? r.project_id : dlProject, anchors = dlAnchorsOf(pid);
+  const g = k => document.getElementById(k);
+  g('dlDlgTitle').textContent = r ? 'עריכת מועד' : 'מועד חדש';
+  g('dlDlgName').value = r ? r.title : '';
+  g('dlDlgGrp').value = r ? (r.grp || '') : '';
+  g('dlDlgKind').innerHTML = Object.entries(DL_KIND).map(([k, v]) => `<option value="${k}"${(r ? r.kind : 'clock') === k ? ' selected' : ''}>${v}</option>`).join('');
+  g('dlDlgParty').innerHTML = Object.entries(DL_PARTY).map(([k, v]) => `<option value="${k}"${(r ? r.party : 'dev') === k ? ' selected' : ''}>${v}</option>`).join('');
+  g('dlDlgNum').value = r && r.period_num ? r.period_num : '';
+  g('dlDlgUnit').innerHTML = Object.entries(DL_UNIT).map(([k, v]) => `<option value="${k}"${(r ? r.period_unit : 'd') === k ? ' selected' : ''}>${v}</option>`).join('');
+  g('dlDlgAnchor').innerHTML = `<option value="">— תאריך משלו (דרישה / הודעה) —</option>` + Object.values(anchors).sort((a, b) => (a.seq || 0) - (b.seq || 0)).map(a => `<option value="${escA(a.anchor_key)}"${r && r.anchor_key === a.anchor_key ? ' selected' : ''}>${escH(a.title)}</option>`).join('');
+  g('dlDlgFrom').value = r ? (r.anchor_text || '') : '';
+  g('dlDlgClause').value = r ? (r.clause || '') : '';
+  const ow = g('dlDlgOwnerWrap');
+  ow.innerHTML = dlUsers ? `<select id="dlDlgOwner" class="task-inp"><option value="">— ללא —</option>${dlUsers.map(u => `<option${r && r.owner === u ? ' selected' : ''}>${escH(u)}</option>`).join('')}${r && r.owner && !dlUsers.includes(r.owner) ? `<option selected>${escH(r.owner)}</option>` : ''}</select>`
+    : `<input id="dlDlgOwner" class="task-inp" value="${escA(r ? (r.owner || '') : '')}" placeholder="שם משתמש במערכת">`;
+  g('dlDlgManual').value = r && r.due_manual ? (r.due_date || '') : '';
+  g('dlDlgVerified').checked = r ? !!r.verified : true;
+  g('dlDlgNote').value = r ? (r.note || '') : '';
+  g('dlDlgNa').checked = !!(r && r.status === 'na');
+  g('dlDlgDel').style.display = (r && currentRole === 'admin') ? '' : 'none';
+  g('dlDlgOverlay').style.display = 'flex';
+  setTimeout(() => g('dlDlgName').focus(), 50);
+}
+function closeDeadlineDialog() { const o = document.getElementById('dlDlgOverlay'); if (o) o.style.display = 'none'; dlEditId = null; }
+async function saveDeadlineDialog() {
+  if (!dlCanWrite()) return;
+  const g = k => document.getElementById(k), id = dlEditId, r = id ? dlRows.find(x => x.id === id) : null;
+  if (id && !r) { closeDeadlineDialog(); return; }
+  const title = g('dlDlgName').value.trim();
+  if (!title) { showToast('חסר תיאור המועד', 'error'); return; }
+  const numRaw = g('dlDlgNum').value.trim(), num = numRaw === '' ? null : parseInt(numRaw, 10);
+  if (numRaw !== '' && (!Number.isFinite(num) || num === 0 || Math.abs(num) > 3650)) { showToast('פרק הזמן אינו תקין', 'error'); return; }
+  const manual = g('dlDlgManual').value || null, pid = r ? r.project_id : dlProject;
+  const body = {
+    title, grp: g('dlDlgGrp').value.trim() || null, kind: g('dlDlgKind').value, party: g('dlDlgParty').value,
+    period_num: num, period_unit: num ? g('dlDlgUnit').value : null, anchor_key: g('dlDlgAnchor').value || null,
+    anchor_text: g('dlDlgFrom').value.trim() || null, clause: g('dlDlgClause').value.trim() || null,
+    owner: (g('dlDlgOwner').value || '').trim() || null, verified: g('dlDlgVerified').checked, note: g('dlDlgNote').value.trim() || null,
+    due_manual: !!manual
+  };
+  if (r && body.period_text !== undefined) delete body.period_text;
+  if (r && (num !== r.period_num || body.period_unit !== r.period_unit)) body.period_text = null;   // the stored wording no longer matches
+  if (g('dlDlgNa').checked) body.status = 'na'; else if (r && r.status === 'na') body.status = 'open';
+  const probe = Object.assign({}, r || { project_id: pid }, body);
+  body.due_date = manual || dlComputedDue(probe, dlAnchorsOf(pid));
+  const btn = g('dlDlgSave'); btn.disabled = true;
+  try {
+    let w;
+    if (r) w = await dlPatch(id, body);
+    else {
+      const p = projects.find(x => x.projectId === pid);
+      const seq = Math.max(0, ...dlRows.filter(x => x.project_id === pid).map(x => x.seq || 0)) + 1;
+      w = await dlInsert(Object.assign(body, { id: newTaskId(), project_id: pid, project_name: dlProjName(p), seq }));
+    }
+    if (w.status !== 'ok') { showToast('השמירה נכשלה — לא בוצע שינוי', 'error'); return; }
+    closeDeadlineDialog(); updateDeadlinesBadge(); renderDeadlines(); showToast('המועד נשמר');
+  } finally { btn.disabled = false; }
+}
+async function deleteDeadlineFromDialog() {
+  const id = dlEditId, r = id && dlRows.find(x => x.id === id); if (!r || currentRole !== 'admin') return;
+  if (!(await appConfirm(`למחוק את המועד "${r.title}"? אי אפשר לשחזר.`))) return;
+  const w = await dlDelete(id);
+  if (w.status !== 'ok') { showToast('המחיקה נכשלה — לא בוצע שינוי', 'error'); return; }
+  closeDeadlineDialog(); updateDeadlinesBadge(); renderDeadlines(); showToast('המועד נמחק');
+}
+// ── import of a deadlines file prepared from the agreement (admin) ──
+function dlPickImport() { if (currentRole !== 'admin' || !dlProject) return; const f = document.getElementById('dlImportFile'); f.value = ''; f.click(); }
+async function dlImportFile(input) {
+  const file = input.files && input.files[0]; if (!file || currentRole !== 'admin' || !dlProject) return;
+  const pid = dlProject, p = projects.find(x => x.projectId === pid);
+  let data;
+  try { data = JSON.parse(await file.text()); } catch (e) { showToast('הקובץ אינו קובץ מועדים תקין', 'error'); return; }
+  const anchors = Array.isArray(data && data.anchors) ? data.anchors : [], dls = Array.isArray(data && data.deadlines) ? data.deadlines : [];
+  if (!data || data.format !== 'amisaf-deadlines-1' || !dls.length) { showToast('הקובץ אינו קובץ מועדים תקין', 'error'); return; }
+  const bad = dls.find(d => !d || typeof d.title !== 'string' || !d.title.trim() || !(d.kind in DL_KIND) || (d.party && !(d.party in DL_PARTY)) || (d.period_unit && !(d.period_unit in DL_UNIT)))
+           || anchors.find(a => !a || !a.key || !a.title);
+  if (bad) { showToast('בקובץ יש שורה לא תקינה — לא נטען דבר', 'error'); return; }
+  const existing = dlRows.filter(r => r.project_id === pid);
+  if (existing.length) { showToast(`לפרויקט כבר נטענו ${existing.filter(r => r.kind !== 'anchor').length} מועדים — טעינה נוספת נחסמה כדי למנוע כפילות`, 'error', true); return; }
+  const unver = dls.filter(d => !d.verified).length;
+  if (!(await appConfirm(`לטעון ל"${dlProjName(p)}" ${dls.length} מועדים ו-${anchors.length} אירועי מפתח?\nמקור: ${data.source || 'לא צוין'}\n${unver} מועדים מסומנים "לא אומת".`))) return;
+  if (dlProject !== pid || dlRows.some(r => r.project_id === pid)) { showToast('הנתונים השתנו בינתיים — הטעינה בוטלה', 'error'); return; }
+  const S = v => (v === undefined || v === '' ? null : v);
+  const rows = anchors.map((a, i) => ({ id: newTaskId(), project_id: pid, project_name: dlProjName(p), kind: 'anchor', anchor_key: String(a.key), title: String(a.title), seq: i + 1, status: 'open', verified: true }))
+    .concat(dls.map((d, i) => ({
+      id: newTaskId(), project_id: pid, project_name: dlProjName(p), kind: d.kind, seq: 1000 + i, grp: S(d.grp), title: d.title.trim(),
+      period_num: Number.isFinite(d.period_num) ? d.period_num : null, period_unit: Number.isFinite(d.period_num) ? S(d.period_unit) : null, period_text: S(d.period_text),
+      recur_num: Number.isFinite(d.recur_num) ? d.recur_num : null, recur_unit: S(d.recur_unit),
+      anchor_key: S(d.anchor_key), anchor_text: S(d.anchor_text), party: d.party || 'dev', clause: S(d.clause), verified: !!d.verified, note: S(d.note), status: 'open', source_doc: S(data.source)
+    })));
+  const keys = [...new Set(rows.flatMap(Object.keys))]; rows.forEach(r => keys.forEach(k => { if (!(k in r)) r[k] = null; }));   // PostgREST bulk insert needs identical keys
+  const w = await dlInsert(rows);
+  if (w.status !== 'ok') { showToast('הטעינה נכשלה — לא נטען דבר', 'error', true); await loadDeadlines(); return; }
+  dlFilter = 'all'; updateDeadlinesBadge(); renderDeadlines(); showToast(`נטענו ${dls.length} מועדים`);
+}
 
 // ── v109: one way to change the projects data after a dialog / network wait ──
 // `build(candidate)` receives a FRESH deep clone of the confirmed state and must locate its
@@ -10325,7 +10807,8 @@ async function doLogin() {
       await loadNegotiationsFromCloud();
       renderAll();
       loadPendingTaskSync();
-      loadTasks();
+      loadTasks(); loadDeadlines();
+      if (!window.__dlTimer) window.__dlTimer = setInterval(() => { if (currentRole) loadDeadlines(); }, 15 * 60 * 1000);
       if (!window.__tasksTimer) window.__tasksTimer = setInterval(() => { if (currentRole) loadTasks(); }, 5 * 60 * 1000);
       setInterval(updateSyncTime, 60000);
       // Show the change-password modal AFTER data is loaded (so dashboard isn't empty behind it)
@@ -10444,7 +10927,7 @@ function doLogout() {
   currentUserId = null;
   currentUsername = null;
   canDeleteDocs = false;
-  resetTasksSession(); pendingTaskSync = []; try { renderSyncPending(); } catch (e) {}
+  resetTasksSession(); resetDeadlinesSession(); pendingTaskSync = []; try { renderSyncPending(); } catch (e) {}
   projects = [];
   negotiations = [];
   projectsRowId = null;
@@ -10851,7 +11334,7 @@ async function saveCompaniesEditor() {
 }
 
 // ── App Version Check ─────────────────────────────────────
-const APP_VERSION = 109; // bump on every release
+const APP_VERSION = 110; // bump on every release
 let versionOk = true;
 
 async function checkAppVersion() {
