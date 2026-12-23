@@ -2362,6 +2362,15 @@
     #tab-tasks .filter-row #tasksSearch { flex:1 1 100%; min-width:0 !important; }
     #tnTaskFields { grid-template-columns:1fr !important; }
   }
+
+/* v112: lawyer project scope */
+.scope-row{display:flex;align-items:center;gap:10px;padding:9px 6px;border-bottom:1px solid #eef2f9;cursor:pointer;font-size:13.5px}
+.scope-row:hover{background:#f6f9ff}
+.scope-row input{width:17px;height:17px;flex:none;accent-color:var(--navy)}
+.scope-name{font-weight:600;color:var(--navy);flex:1;min-width:0}
+.scope-status{font-size:11.5px;color:var(--gray-4);flex:none;max-width:45%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#scopeBanner{background:#fffbeb;border-color:#f59e0b;color:#92400e;font-weight:600}
+@media (max-width:640px){.scope-status{display:none}}
 </style>
 </head>
 <body>
@@ -3109,6 +3118,7 @@
 <div class="tab-page active" id="tab-dashboard">
   <div id="tasksDueBanner" class="tasks-due-banner" style="display:none"></div>
   <div id="dlDueBanner" class="tasks-due-banner" style="display:none"></div>
+  <div id="scopeBanner" class="tasks-due-banner" role="status" style="display:none"></div>
 
   <!-- KPIs -->
   <div class="kpi-grid">
@@ -3445,6 +3455,29 @@
     </div>
     <div id="dlStaleNote" class="tasks-due-banner" style="display:none;margin:12px 18px 0"></div>
     <div id="dlList" style="padding:6px 18px 18px"><div class="task-empty">טוען מועדים…</div></div>
+  </div>
+</div>
+
+<div id="scopeDlgOverlay" onclick="if(event.target===this)closeUserProjects()" style="display:none;position:fixed;inset:0;background:rgba(15,31,61,.6);z-index:1100;align-items:center;justify-content:center;padding:14px">
+  <div role="dialog" aria-modal="true" aria-labelledby="scopeDlgTitle" style="background:white;border-radius:16px;width:min(560px,96vw);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 26px 66px rgba(15,31,61,.35)">
+    <div style="padding:16px 22px;background:var(--navy);color:white;border-radius:16px 16px 0 0;display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div id="scopeDlgTitle" style="font-size:16px;font-weight:800">פרויקטים מורשים</div>
+      <button type="button" onclick="closeUserProjects()" aria-label="סגור" style="background:rgba(255,255,255,.2);border:none;width:32px;height:32px;border-radius:8px;font-size:20px;cursor:pointer;color:white;line-height:1">×</button>
+    </div>
+    <div style="padding:14px 22px 8px">
+      <div style="font-size:12.5px;color:var(--gray-dark);margin-bottom:10px">העו"ד יראה ויערוך רק את הפרויקטים המסומנים. פרויקט שלא סומן אינו נשלח אליו מהשרת.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="text" id="scopeDlgSearch" placeholder="🔍 חיפוש פרויקט..." oninput="renderScopeDlg()" aria-label="חיפוש פרויקט" style="flex:1;min-width:160px;font-family:Heebo,sans-serif;font-size:13px;padding:8px 12px;border:1.5px solid #d8e0ee;border-radius:9px">
+        <button type="button" class="filter-btn" onclick="scopeDlgSetAll(true)">סמן הכול</button>
+        <button type="button" class="filter-btn" onclick="scopeDlgSetAll(false)">נקה</button>
+      </div>
+    </div>
+    <div id="scopeDlgList" style="padding:4px 22px;overflow-y:auto;flex:1;min-height:120px"></div>
+    <div style="padding:12px 22px;border-top:1.5px solid #e6edf9;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button type="button" id="scopeDlgSave" onclick="saveUserProjects()" style="font-family:Heebo,sans-serif;font-size:14px;font-weight:700;padding:10px 22px;border-radius:9px;border:none;background:var(--navy);color:white;cursor:pointer">שמירה</button>
+      <button type="button" onclick="closeUserProjects()" style="font-family:Heebo,sans-serif;font-size:14px;font-weight:600;padding:10px 18px;border-radius:9px;border:1.5px solid #d8e0ee;background:white;cursor:pointer">ביטול</button>
+      <span id="scopeDlgCount" style="margin-inline-start:auto;font-size:12.5px;font-weight:600;color:var(--gray-dark)"></span>
+    </div>
   </div>
 </div>
 
@@ -4959,7 +4992,7 @@ function renderTabuReview() {
 // true = referenced on the server, false = definitely not, null = couldn't find out
 async function verifyFileLinked(projectId, path, field) {
   try {
-    const res = await fetch(PROJ_URL + '?select=data&order=updated_at.desc&limit=1', { headers: PROJ_HEADERS });
+    const res = await fetchDataRow('projects', PROJ_URL + '?select=data&order=updated_at.desc&limit=1', PROJ_HEADERS);
     if (!res.ok) return null;
     const rows = await res.json();
     if (!Array.isArray(rows) || !rows.length) return null;
@@ -4978,7 +5011,7 @@ async function _deleteStoredFile(path) {
 
 async function verifyTabuFileLinked(projectId, path) {
   try {
-    const res = await fetch(PROJ_URL + '?select=data&order=updated_at.desc&limit=1', { headers: PROJ_HEADERS });
+    const res = await fetchDataRow('projects', PROJ_URL + '?select=data&order=updated_at.desc&limit=1', PROJ_HEADERS);
     if (!res.ok) return null;
     const rows = await res.json();
     if (!Array.isArray(rows) || !rows.length) return null;
@@ -5786,6 +5819,7 @@ const dlCanWrite = () => ['admin', 'editor', 'lawyer'].includes(currentRole);
 function resetDeadlinesSession() {
   dlLoadEpoch++; dlMutSeq++; dlRows = []; dlLoaded = false; dlStale = false; dlBusy.clear(); dlEditId = null; dlUsers = null; dlAnchorsOpen = null; dlProject = ''; dlFilter = 'active'; dlBoard = 'act'; dlMine = false;
   try { updateDeadlinesBadge(); } catch (e) {}
+  try { scopeMap = {}; scopeDlg = null; const o = document.getElementById('scopeDlgOverlay'); if (o) o.style.display = 'none'; updateScopeBanner(); } catch (e) {}
 }
 // ── date maths ──
 function dlAddPeriod(iso, num, unit) {
@@ -8963,6 +8997,7 @@ async function loadUsers() {
     const res = await callRpc('list_users');
     if (!res.ok) throw new Error('HTTP ' + res.status);
     users = await res.json();
+    await loadScopeMap();
   } catch (e) {
     console.warn('loadUsers failed', e);
     tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--red);padding:16px">טעינת המשתמשים נכשלה — בדוק חיבור ורענן</td></tr>';
@@ -9000,6 +9035,7 @@ async function loadUsers() {
           <option value="lawyer" ${u.role==='lawyer'?'selected':''}>עו"ד</option>
           <option value="admin" ${u.role==='admin'?'selected':''}>מנהל</option>
         </select>
+        ${scopeBtnHtml(u)}
         <button class="btn-del-user" onclick="resetUserPass('${u.id}','${escH(u.username)}')">אפס סיסמה</button>
         <button class="btn-del-user" onclick="deleteUser('${u.id}','${escH(u.username)}')">מחק</button>` : '<span style="font-size:11px;color:var(--gray-4)">מנהל ראשי</span>'}
       </div>
@@ -9207,6 +9243,117 @@ function migrateNotes(projectsList) {
 }
 
 
+// ══ v112: הרשאות עו"ד לפי פרויקט ═══════════════════════════════════════
+// האכיפה נעשית בשרת. הקוד כאן רק (א) טוען לעו"ד דרך הקריאה המסוננת,
+// (ב) מציג לו מצב ריק ברור, (ג) נותן למנהל מסך סימון.
+const SCOPE_LOAD = {
+  projects:     'https://hjlgkhfrovtpmyeczzze.supabase.co/rest/v1/rpc/load_projects',
+  negotiations: 'https://hjlgkhfrovtpmyeczzze.supabase.co/rest/v1/rpc/load_negotiations'
+};
+function isScopedRole() { return currentRole === 'lawyer'; }
+// Same response shape as the table read ([{id, data, rev}]), so callers are unchanged.
+function fetchDataRow(kind, restUrl, headers) {
+  if (!isScopedRole()) return fetch(restUrl, { headers });
+  return fetch(SCOPE_LOAD[kind], { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: '{}' });
+}
+function scopeErrToast(err) {
+  if (err === 'forbidden_project') { showToast('השמירה נדחתה: הפרויקט אינו ברשימת הפרויקטים המורשים לך. רענן את הדף', 'error', true); return true; }
+  if (err === 'bad_payload') { showToast('השמירה נדחתה על ידי השרת. רענן את הדף ונסה שוב', 'error', true); return true; }
+  return false;
+}
+function updateScopeBanner() {
+  const el = document.getElementById('scopeBanner'); if (!el) return;
+  const show = isScopedRole() && projectsDataReady === true && Array.isArray(projects) && projects.length === 0;
+  el.style.display = show ? '' : 'none';
+  el.textContent = show ? 'לא הוקצו לך פרויקטים לצפייה. לקבלת גישה יש לפנות למנהל המערכת.' : '';
+}
+
+// ── מסך הסימון (מנהל מערכת בלבד) ──
+let scopeMap = {};          // user_id → [projectId]
+let scopeDlg = null;        // { id, name, sel:Set }
+async function loadScopeMap() {
+  scopeMap = {};
+  if (currentRole !== 'admin') return false;
+  try {
+    const res = await callRpc('list_user_projects');
+    if (!res.ok) return false;
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return false;
+    rows.forEach(r => { if (r && r.user_id) scopeMap[r.user_id] = Array.isArray(r.project_ids) ? r.project_ids : []; });
+    return true;
+  } catch (e) { console.warn('loadScopeMap failed', e); return false; }
+}
+function scopeBtnHtml(u) {
+  if (u.role !== 'lawyer' || currentRole !== 'admin') return '';
+  const known = new Set(projects.map(p => p && p.projectId));
+  const n = (scopeMap[u.id] || []).filter(id => known.has(id)).length;
+  return `<button class="btn-del-user scope-btn" onclick="openUserProjects('${u.id}','${escA(u.username)}')" title="עו&quot;ד רואה רק את הפרויקטים שסומנו לו" style="${n ? '' : 'border-color:#f59e0b;color:#92400e;background:#fffbeb'}">פרויקטים מורשים (${n})</button>`;
+}
+function openUserProjects(id, name) {
+  if (currentRole !== 'admin') return;
+  if (!canWriteProjects()) { showToast('הנתונים עדיין נטענים. נסה שוב בעוד רגע', 'error'); return; }
+  scopeDlg = { id, name, sel: new Set(scopeMap[id] || []) };
+  document.getElementById('scopeDlgTitle').textContent = 'פרויקטים מורשים: ' + name;
+  document.getElementById('scopeDlgSearch').value = '';
+  document.getElementById('scopeDlgOverlay').style.display = 'flex';
+  renderScopeDlg();
+  setTimeout(() => { try { document.getElementById('scopeDlgSearch').focus(); } catch (e) {} }, 50);
+}
+function closeUserProjects() { scopeDlg = null; document.getElementById('scopeDlgOverlay').style.display = 'none'; }
+function scopeDlgRows() {
+  const q = (document.getElementById('scopeDlgSearch').value || '').trim().toLowerCase();
+  return projects.filter(p => p && p.projectId)
+    .map(p => ({ id: p.projectId, name: String(p.name || ''), status: String(p.status || '') }))
+    .filter(p => !q || p.name.toLowerCase().includes(q) || p.status.toLowerCase().includes(q))
+    .sort((a, b) => a.name.localeCompare(b.name, 'he'));
+}
+function renderScopeDlg() {
+  if (!scopeDlg) return;
+  const rows = scopeDlgRows(), box = document.getElementById('scopeDlgList');
+  box.innerHTML = rows.length ? rows.map(p => `<label class="scope-row"><input type="checkbox" data-pid="${escA(p.id)}" ${scopeDlg.sel.has(p.id) ? 'checked' : ''} onchange="toggleScopeProject(this)"><span class="scope-name">${escH(p.name)}</span><span class="scope-status">${escH(p.status)}</span></label>`).join('')
+                            : '<div class="task-empty">לא נמצאו פרויקטים</div>';
+  const known = new Set(projects.map(p => p && p.projectId));
+  const n = [...scopeDlg.sel].filter(id => known.has(id)).length;
+  document.getElementById('scopeDlgCount').textContent = n ? `${n} מתוך ${known.size} פרויקטים מסומנים` : 'לא מסומן אף פרויקט: העו"ד לא יראה דבר';
+}
+function toggleScopeProject(box) {
+  if (!scopeDlg) return;
+  const id = box.getAttribute('data-pid');
+  if (box.checked) scopeDlg.sel.add(id); else scopeDlg.sel.delete(id);
+  renderScopeDlg();
+}
+function scopeDlgSetAll(on) {
+  if (!scopeDlg) return;
+  scopeDlgRows().forEach(p => { if (on) scopeDlg.sel.add(p.id); else scopeDlg.sel.delete(p.id); });
+  renderScopeDlg();
+}
+async function saveUserProjects() {
+  if (!scopeDlg || currentRole !== 'admin') return;
+  const btn = document.getElementById('scopeDlgSave'); if (btn.disabled) return;
+  const known = new Set(projects.map(p => p && p.projectId));
+  const ids = [...scopeDlg.sel].filter(id => known.has(id));     // never send an id the server does not know
+  const target = scopeDlg;
+  btn.disabled = true;
+  try {
+    const res = await callRpc('set_user_projects', { p_user_id: target.id, p_project_ids: ids });
+    const r = (await res.json().catch(() => null)) || {};
+    if (res.ok && r.ok === true) {
+      scopeMap[target.id] = ids;
+      closeUserProjects();
+      showUserMsg(`ההרשאות של ${target.name} עודכנו: ${ids.length} פרויקטים ✓`, 'success');
+      loadUsers();
+    } else {
+      const msg = ({ not_lawyer: 'המשתמש אינו בתפקיד עו"ד. רענן את רשימת המשתמשים', unknown_project: 'אחד הפרויקטים כבר לא קיים. רענן את הדף ונסה שוב',
+                     user_not_found: 'המשתמש לא נמצא. רענן את רשימת המשתמשים', forbidden: 'רק מנהל מערכת רשאי לקבוע הרשאות' })[r.error] || 'שמירת ההרשאות נכשלה. לא בוצע שינוי';
+      showToast(msg, 'error', true);
+    }
+  } catch (e) {
+    console.warn('saveUserProjects failed', e);
+    showToast('שגיאת תקשורת. ההרשאות לא נשמרו', 'error', true);
+  } finally { btn.disabled = false; }
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && scopeDlg) closeUserProjects(); });
+
 // ── Auto backup ───────────────────────────────────────────────
 const BACKUP_URL = 'https://hjlgkhfrovtpmyeczzze.supabase.co/rest/v1/backups';
 const BACKUP_HDR = {
@@ -9218,6 +9365,7 @@ const BACKUP_HDR = {
 
 async function runDailyBackup() {
   try {
+    if (isScopedRole()) return;   // v112: a scoped user holds only part of the data
     const today = getTodayISO(); // YYYY-MM-DD
     const key = 'amisaf_last_backup';
     const lastBackup = localStorage.getItem(key);
@@ -9981,7 +10129,7 @@ let negRowId = null;
 // Returns { ok:true, id, rev, data } or { ok:false }.
 async function fetchCloudNegotiations() {
   try {
-    const res = await fetch(NEG_URL + '?select=id,data,rev&order=updated_at.desc&limit=1', { headers: NEG_HDR });
+    const res = await fetchDataRow('negotiations', NEG_URL + '?select=id,data,rev&order=updated_at.desc&limit=1', NEG_HDR);
     if (!res.ok) return { ok: false };
     const rows = await res.json();
     if (!Array.isArray(rows) || !rows.length) return { ok: false };
@@ -10112,7 +10260,7 @@ async function _loadNegotiationsCritical() {
   // ── Build in locals; commit only after the epoch is confirmed (§2) ──
   let rowId = null, rev = 0, list = [];
   try {
-    const res = await fetch(NEG_URL + '?select=id,data,rev&order=updated_at.desc&limit=1', { headers: NEG_HDR });
+    const res = await fetchDataRow('negotiations', NEG_URL + '?select=id,data,rev&order=updated_at.desc&limit=1', NEG_HDR);
     if (stale()) return false;
     if (!res.ok) return bail('neg load http ' + res.status, 'טעינת נתוני המו"מ נכשלה (' + res.status + ')');
     let rows;
@@ -10214,7 +10362,8 @@ async function _saveNegotiationsCritical() {
       renderAll();
       return false;
     }
-    showToast('שגיאה בשמירת מו"מ', 'error'); return false;
+    if (!(result && scopeErrToast(result.error))) showToast('שגיאה בשמירת מו"מ', 'error');
+    return false;
   } catch(e) {
     console.warn('Neg save error:', e);
     showToast('שגיאת תקשורת בשמירת מו"מ!', 'error');
@@ -10523,7 +10672,7 @@ async function _loadProjectsCritical() {
   //    every await is done and the epoch is confirmed current. (§2) ──
   let rowId = null, rev = 0, list = [], needIds = false;
   try {
-    const res = await fetch(PROJ_URL + '?select=id,data,rev&order=updated_at.desc&limit=1', { headers: PROJ_HEADERS });
+    const res = await fetchDataRow('projects', PROJ_URL + '?select=id,data,rev&order=updated_at.desc&limit=1', PROJ_HEADERS);
     if (stale()) return false;
     if (!res.ok) return bail('projects load http ' + res.status, 'טעינת הנתונים נכשלה (' + res.status + ') — רענן את הדף');
 
@@ -10569,6 +10718,7 @@ async function _loadProjectsCritical() {
   if (stale()) return false;
   confirmProjectsState(list, rev);  // this exact state + rev is now server-confirmed
   projectsDataReady = true;
+  try { updateScopeBanner(); } catch (e) {}
   updateSyncStatus('synced');
   endLoad(epoch);
   return true;
@@ -10800,6 +10950,7 @@ async function _saveProjectsCritical({ data } = {}) {
       return { status: 'conflict', reloaded };
     }
     if (result && result.error === 'doc_delete_forbidden') showToast('השמירה נדחתה: אין לך הרשאה למחוק מסמכי חברה', 'error');
+    if (result) scopeErrToast(result.error);
     updateSyncStatus('error');
     return { status: 'error', reason: (result && result.error) || 'unknown' };
   } catch(e) {
@@ -11429,7 +11580,7 @@ async function saveCompaniesEditor() {
 }
 
 // ── App Version Check ─────────────────────────────────────
-const APP_VERSION = 111; // bump on every release
+const APP_VERSION = 112; // bump on every release
 let versionOk = true;
 
 async function checkAppVersion() {
@@ -12021,6 +12172,7 @@ async function _atomicSaveCritical({ projectsData, negotiationsData, includeNego
       return { status: 'success' };
     }
 
+    if (r) scopeErrToast(r.error);
     if (r && r.error === 'conflict') {
       // Cloud wins. Reload BOTH tables — REENTRANT (we already hold the lock),
       // so this calls the unlocked critical helpers directly, never the public
