@@ -2371,6 +2371,27 @@
 .scope-status{font-size:11.5px;color:var(--gray-4);flex:none;max-width:45%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #scopeBanner{background:#fffbeb;border-color:#f59e0b;color:#92400e;font-weight:600}
 @media (max-width:640px){.scope-status{display:none}}
+
+/* v113: users list + scope dialog on a phone */
+@media (max-width:700px){
+  .user-row{flex-direction:column;align-items:stretch !important;padding:12px 14px !important}
+  .user-main{width:100%}
+  .user-main > div:last-child{min-width:0;overflow-wrap:anywhere}
+  .user-actions{width:100%;gap:8px !important;padding-top:10px;border-top:1px solid #eef2f9}
+  .user-actions .perm-toggle{flex:1 1 100%;min-height:32px}
+  .user-actions select{flex:1 1 30%;min-height:40px;font-size:13px !important}
+  .user-actions .btn-del-user{flex:1 1 30%;min-height:40px;font-size:12.5px;padding:6px 8px;white-space:nowrap}
+  .user-actions .scope-btn{flex:1 1 100%;order:5;font-size:13px}
+  #scopeDlgOverlay{padding:0 !important;align-items:flex-end !important}
+  #scopeDlgOverlay [role=dialog]{width:100vw !important;max-height:94vh !important;border-radius:16px 16px 0 0 !important}
+  .scope-row{padding:13px 4px;font-size:15px;gap:12px}
+  .scope-row input{width:22px;height:22px}
+  #scopeDlgSearch{font-size:16px !important;min-height:42px}           /* 16px: iOS does not zoom the page on focus */
+  #scopeDlgOverlay .filter-btn{min-height:42px}
+  #scopeDlgSave{flex:1;min-height:46px}
+  #scopeDlgSave + button{min-height:46px}
+  #scopeDlgCount{flex:1 1 100%;margin:0 !important;text-align:center;order:-1}
+}
 </style>
 </head>
 <body>
@@ -9014,8 +9035,8 @@ async function loadUsers() {
     const roleBg    = u.role === 'admin' ? 'var(--pale-blue)' : 'var(--green-light)';
     const isTemp    = u.must_change !== false && u.must_change;
     const canDelete = u.username !== 'moran';
-    return `<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border:1px solid var(--gray-line);border-radius:12px;background:var(--white)">
-      <div style="display:flex;align-items:center;gap:14px">
+    return `<div class="user-row" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 14px;padding:14px 18px;border:1px solid var(--gray-line);border-radius:12px;background:var(--white)">
+      <div class="user-main" style="display:flex;align-items:center;gap:14px;min-width:0">
         <div style="width:40px;height:40px;border-radius:50%;background:var(--pale-blue);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:var(--mid-blue)">${escH(u.username[0].toUpperCase())}</div>
         <div>
           <div style="font-size:14px;font-weight:700;color:var(--navy)">${escH(u.username)}</div>
@@ -9026,7 +9047,7 @@ async function loadUsers() {
           </div>
         </div>
       </div>
-      <div style="display:flex;align-items:center;gap:10px">
+      <div class="user-actions" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <label class="perm-toggle" title="${u.role === 'admin' ? 'מנהל תמיד רשאי למחוק מסמכים' : 'הרשאה נוספת: מחיקת מסמכים בלשונית חברות פרויקט'}">
           <input type="checkbox" ${u.can_delete_docs ? 'checked' : ''} ${u.role === 'admin' ? 'disabled' : ''} onchange="setUserDocDelete('${u.id}', this)"> מחיקת מסמכים</label>
         ${canDelete ? `<select onchange="changeUserRole('${u.id}', this.value)" style="font-family:Heebo,sans-serif;font-size:12px;font-weight:600;padding:5px 10px;border-radius:8px;border:1.5px solid var(--gray-line);background:${roleBg};color:${roleColor};cursor:pointer">
@@ -11580,7 +11601,7 @@ async function saveCompaniesEditor() {
 }
 
 // ── App Version Check ─────────────────────────────────────
-const APP_VERSION = 112; // bump on every release
+const APP_VERSION = 113; // bump on every release
 let versionOk = true;
 
 async function checkAppVersion() {
