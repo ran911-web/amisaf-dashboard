@@ -2392,6 +2392,52 @@
   #scopeDlgSave + button{min-height:46px}
   #scopeDlgCount{flex:1 1 100%;margin:0 !important;text-align:center;order:-1}
 }
+
+/* v114: project summary */
+.pp-head-meta { margin-bottom:12px; }
+.pp-facts { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:14px; }
+.pp-fact { background:var(--gray-2); border-radius:12px; padding:10px 14px; min-width:0; }
+.pp-fact span { display:block; font-size:11.5px; font-weight:700; color:var(--text-2); margin-bottom:3px; }
+.pp-fact b { display:block; font-size:22px; font-weight:800; color:var(--navy); line-height:1.15; }
+.pp-fact b.sm { font-size:14px; line-height:1.35; overflow-wrap:anywhere; }
+.pp-fact b i { font-style:normal; font-weight:600; color:var(--gray-4); }
+.pp-sec.wide { grid-column:1 / -1; }
+.pp-sec-h > span { display:flex; align-items:center; gap:8px; }
+.pp-sec-h > span::before { content:''; width:4px; height:16px; border-radius:2px; background:var(--navy); flex:none; }
+.pp-pros { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:8px; }
+.pp-pro { border:1px solid var(--gray-3); border-radius:10px; padding:8px 11px; min-width:0; background:white; }
+.pp-pro span { display:block; font-size:11px; font-weight:700; color:var(--text-2); margin-bottom:2px; }
+.pp-pro b { display:block; font-size:14px; font-weight:700; color:var(--navy); overflow-wrap:anywhere; }
+.pp-pro.empty { border-style:dashed; background:transparent; }
+.pp-pro.empty b { font-weight:500; color:var(--gray-4); font-size:13px; }
+.pp-pro i { display:block; font-style:normal; font-size:10.5px; color:var(--gray-4); margin-top:2px; }
+.pros-f { display:block; min-width:0; }
+.pros-f span { display:block; font-size:12px; font-weight:700; color:var(--navy); margin-bottom:4px; }
+.pros-f span i { font-style:normal; font-weight:500; color:var(--gray-4); font-size:11px; }
+.pros-f input { width:100%; box-sizing:border-box; font-family:Heebo,sans-serif; font-size:14px; padding:9px 11px; border:1.5px solid #d8e0ee; border-radius:9px; }
+.pros-f input:disabled { background:#f4f6fa; color:var(--text-2); }
+@media (max-width:700px){
+  .pp-facts { grid-template-columns:1fr 1fr; }
+  .pp-pros { grid-template-columns:1fr 1fr; }
+  #prosDlgFields { grid-template-columns:1fr !important; }
+  .pros-f input { font-size:16px; min-height:44px; }
+  #prosDlgOverlay { padding:0 !important; align-items:flex-end !important; }
+  #prosDlgOverlay [role=dialog] { width:100vw !important; border-radius:16px 16px 0 0 !important; }
+  #prosDlgSave { flex:1; min-height:46px; }
+}
+/* v114: the search box of every tab stands out more */
+#dashSearch,#negSearch,#tenantsSearch,#refusersSearch,#companiesSearch,#tasksSearch,#dlSearch,#centralLogSearch{
+  border:2px solid var(--mid-blue) !important; background:white !important; font-size:14px !important; font-weight:500;
+  padding:9px 14px !important; border-radius:10px !important; min-width:240px; box-shadow:0 1px 5px rgba(15,31,61,.10); color:var(--navy);
+}
+#dashSearch::placeholder,#negSearch::placeholder,#tenantsSearch::placeholder,#refusersSearch::placeholder,#companiesSearch::placeholder,#tasksSearch::placeholder,#dlSearch::placeholder,#centralLogSearch::placeholder{ color:var(--text-2); opacity:1; }
+#dashSearch:focus,#negSearch:focus,#tenantsSearch:focus,#refusersSearch:focus,#companiesSearch:focus,#tasksSearch:focus,#dlSearch:focus,#centralLogSearch:focus{ outline:3px solid var(--blue-l); outline-offset:1px; box-shadow:0 2px 10px rgba(15,31,61,.16); }
+@media (max-width:700px){
+  #dashSearch,#negSearch,#tenantsSearch,#refusersSearch,#companiesSearch,#tasksSearch,#dlSearch,#centralLogSearch{
+    flex:1 1 100% !important; width:100% !important; min-width:0 !important; box-sizing:border-box; font-size:16px !important; min-height:46px; order:-1; }  .table-card .filter-row #dashSearch { font-size:16px !important; padding:10px 14px !important; }
+  .comp-head { flex-wrap:wrap; gap:10px; padding:14px 16px !important; }
+  .comp-head-tools { width:100%; flex-wrap:wrap; }
+}
 </style>
 </head>
 <body>
@@ -3350,9 +3396,9 @@
 <div class="tab-page" id="tab-companies">
   <div style="background:white;border-radius:16px;box-shadow:0 1px 6px rgba(0,0,0,.07);overflow:hidden">
     <!-- Header -->
-    <div style="background:var(--navy);padding:18px 24px;display:flex;align-items:center;justify-content:space-between">
+    <div class="comp-head" style="background:var(--navy);padding:18px 24px;display:flex;align-items:center;justify-content:space-between">
       <div style="font-size:17px;font-weight:700;color:white">חברות פרויקט</div>
-      <div style="display:flex;align-items:center;gap:10px">
+      <div class="comp-head-tools" style="display:flex;align-items:center;gap:10px">
       <input type="text" id="companiesSearch" placeholder="🔍 חיפוש פרויקט, חברה, ח.פ..." oninput="renderCompanies()" style="font-family:Heebo,sans-serif;font-size:13px;padding:8px 14px;border:1.5px solid var(--gray-line);border-radius:9px;background:white;color:var(--text);outline:none;width:200px;transition:width .15s,border-color .15s;" onfocus="this.style.borderColor='var(--mid-blue)';this.style.width='260px'" onblur="this.style.borderColor='var(--gray-line)';this.style.width='200px'">
       <button class="edit-btn admin-only editor-allow" onclick="openCompaniesEditor()" style="font-family:Heebo,sans-serif;font-size:13px;font-weight:700;padding:9px 20px;background:white;color:var(--navy);border:1.5px solid var(--gray-3);border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s,border-color .15s,transform .1s" onmouseover="this.style.borderColor=&quot;var(--navy)&quot;" onmouseout="this.style.borderColor=&quot;var(--gray-3)&quot;">✎ עריכה</button>
       </div>
@@ -3476,6 +3522,20 @@
     </div>
     <div id="dlStaleNote" class="tasks-due-banner" style="display:none;margin:12px 18px 0"></div>
     <div id="dlList" style="padding:6px 18px 18px"><div class="task-empty">טוען מועדים…</div></div>
+  </div>
+</div>
+
+<div id="prosDlgOverlay" onclick="if(event.target===this)closeProsDialog()" style="display:none;position:fixed;inset:0;background:rgba(15,31,61,.6);z-index:1100;align-items:center;justify-content:center;padding:14px">
+  <div role="dialog" aria-modal="true" aria-labelledby="prosDlgTitle" style="background:white;border-radius:16px;width:min(520px,96vw);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 26px 66px rgba(15,31,61,.35)">
+    <div style="padding:16px 22px;background:var(--navy);color:white;border-radius:16px 16px 0 0;display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div id="prosDlgTitle" style="font-size:16px;font-weight:800">בעלי מקצוע</div>
+      <button type="button" onclick="closeProsDialog()" aria-label="סגור" style="background:rgba(255,255,255,.2);border:none;width:32px;height:32px;border-radius:8px;font-size:20px;cursor:pointer;color:white;line-height:1">×</button>
+    </div>
+    <div id="prosDlgFields" style="padding:16px 22px;overflow-y:auto;flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px 14px"></div>
+    <div style="padding:12px 22px;border-top:1.5px solid #e6edf9;display:flex;gap:10px">
+      <button type="button" id="prosDlgSave" onclick="saveProsDialog()" style="font-family:Heebo,sans-serif;font-size:14px;font-weight:700;padding:10px 22px;border-radius:9px;border:none;background:var(--navy);color:white;cursor:pointer">שמירה</button>
+      <button type="button" onclick="closeProsDialog()" style="font-family:Heebo,sans-serif;font-size:14px;font-weight:600;padding:10px 18px;border-radius:9px;border:1.5px solid #d8e0ee;background:white;cursor:pointer">ביטול</button>
+    </div>
   </div>
 </div>
 
@@ -6135,6 +6195,14 @@ function setDeadlinesProject(v) { dlProject = v; dlAnchorsOpen = null; if (v && 
 async function dlSetAnchor(id, value) {
   if (!dlCanWrite() || dlBusy.has(id)) return;
   const a = dlRows.find(x => x.id === id); if (!a) return;
+  const oldDate = a.anchor_date || '';
+  if (oldDate && oldDate !== (value || '')) {
+    const dep = dlRows.filter(r => r.project_id === a.project_id && r.kind !== 'anchor' && r.anchor_key === a.anchor_key && !r.anchor_date).length;
+    const what = value ? `לשנות את התאריך של "${a.title}"\nמ-${heShort(oldDate)} ל-${heShort(value)}?` : `למחוק את התאריך של "${a.title}" (${heShort(oldDate)})?`;
+    const ok = await appConfirm(`${what}\n\n${dep === 1 ? 'מועד אחד שנספר' : dep + ' מועדים שנספרים'} מהתאריך הזה ${value ? 'יחושבו מחדש' : 'יישארו בלי תאריך יעד'}.`);
+    if (!ok) { renderDeadlines(); return; }                     // puts the previous date back in the field
+    if (dlBusy.has(id) || (dlRows.find(x => x.id === id) || {}).anchor_date !== (oldDate || null)) { renderDeadlines(); return; }   // changed while the question was open
+  }
   dlBusy.add(id);
   try {
     const w = await dlPatch(id, { anchor_date: value || null });
@@ -6151,6 +6219,10 @@ async function dlStartClock(id) {
   if (v === null || v === undefined) return;
   const val = String(v).trim();
   if (val && !/^\d{4}-\d{2}-\d{2}$/.test(val)) { showToast('תאריך לא תקין — לא בוצע שינוי', 'error'); return; }
+  if (r.anchor_date && r.anchor_date !== val) {
+    const ok = await appConfirm(val ? `לשנות את תאריך תחילת הספירה של "${r.title}"\nמ-${heShort(r.anchor_date)} ל-${heShort(val)}?` : `לעצור את השעון של "${r.title}" ולמחוק את התאריך ${heShort(r.anchor_date)}?`);
+    if (!ok || dlBusy.has(id)) return;
+  }
   dlBusy.add(id);
   try {
     const patch = { anchor_date: val || null }; if (!r.due_manual) patch.due_date = dlAddPeriod(val || null, r.period_num, r.period_unit);
@@ -6231,7 +6303,11 @@ async function saveDeadlineDialog() {
   if (g('dlDlgNa').checked) body.status = 'na'; else if (r && r.status === 'na') body.status = 'open';
   const probe = Object.assign({}, r || { project_id: pid }, body);
   body.due_date = manual || dlComputedDue(probe, dlAnchorsOf(pid));
-  const btn = g('dlDlgSave'); btn.disabled = true;
+  if (r && r.due_manual && r.due_date && manual !== r.due_date) {
+    const ok = await appConfirm(manual ? `לשנות את תאריך היעד של "${r.title}"\nמ-${heShort(r.due_date)} ל-${heShort(manual)}?` : `למחוק את תאריך היעד הידני של "${r.title}" (${heShort(r.due_date)})?\nהמועד יחזור להיות מחושב לפי ההסכם.`);
+    if (!ok) return;
+  }
+  const btn = g('dlDlgSave'); if (btn.disabled) return; btn.disabled = true;
   try {
     let w;
     if (r) w = await dlPatch(id, body);
@@ -10408,7 +10484,7 @@ function projectPageHTML(p, idx) {
   const m = majorityInfo(p), sc = STATUS_CFG[p.status] || { cls: 'blue', icon: '' };
   const tier = majorityTier(p);
   const conflict = tenantDataConflict(p);
-  const sec = (title, body, btn) => `<section class="pp-sec"><div class="pp-sec-h"><span>${title}</span><div>${btn || ''}</div></div>${body}</section>`;
+  const sec = (title, body, btn, cls) => `<section class="pp-sec ${cls || ''}"><div class="pp-sec-h"><span>${title}</span><div>${btn || ''}</div></div>${body}</section>`;
   const link = (label, js, cls) => `<button type="button" class="pp-link ${cls || ''}" onclick="${js}">${label}</button>`;
   const kv = (k, v) => `<div class="pp-kv"><span>${k}</span><b>${v}</b></div>`;
   const dash = '<span class="pp-muted">—</span>';
@@ -10434,12 +10510,14 @@ function projectPageHTML(p, idx) {
   // negotiation
   const n = (typeof negotiations !== 'undefined' && Array.isArray(negotiations)) ? negotiations.find(x => x.projectId === p.projectId && !x.archived) : null;
   const tickets = n && Array.isArray(n.bigTickets) ? n.bigTickets.filter(t => t && !t.done && !t.closed) : [];
+  const nArch = n ? null : projectNegRecords(p).archived;
   const negBody = n ? `<div class="pp-kvs">
       ${kv('טיוטה', n.noDraftSent ? 'טרם יצאה טיוטה' : `מס' ${escH(String(n.draftNum || 1))}`)}
-      ${n.lawyerYazam ? kv('עו"ד יזם', escH(n.lawyerYazam)) : ''}${n.lawyerDayarim ? kv('עו"ד דיירים', escH(n.lawyerDayarim)) : ''}
       ${n.estDraftEnd ? kv('סיום טיוטה (תחזית)', escH(n.estDraftEnd)) : ''}${n.estSignStart ? kv('תחילת חתימות (תחזית)', escH(n.estSignStart)) : ''}
     </div>${tickets.length ? `<div class="pp-list-h">סוגיות פתוחות (${tickets.length})</div><ul class="pp-list">${tickets.slice(0, 5).map(t => `<li>${escH(t.text || '')}</li>`).join('')}</ul>` : '<div class="pp-muted" style="margin-top:6px">אין סוגיות פתוחות</div>'}`
-    : `<div class="pp-muted">הפרויקט אינו במו"מ פעיל</div>`;
+    : nArch ? `<div class="pp-sub" style="margin-top:0"><span class="pp-pill ok">✓ המו"מ הסתיים</span></div>
+        <div class="pp-kvs">${nArch.noDraftSent ? '' : kv('טיוטה אחרונה', `מס' ${escH(String(nArch.draftNum || 1))}`)}${nArch.startDate ? kv('תחילת המו"מ', escH(nArch.startDate)) : ''}${nArch.contractReadyDate ? kv('חוזה מוכן', escH(nArch.contractReadyDate)) : ''}</div>`
+    : `<div class="pp-muted">אין רשומת מו"מ לפרויקט הזה</div>`;
 
   // company
   const yes = v => v ? '<span class="pp-yes">✓</span>' : '<span class="pp-nope">חסר</span>';
@@ -10466,16 +10544,100 @@ function projectPageHTML(p, idx) {
       <span class="badge ${sc.cls}">${sc.icon} ${escH(p.status || '')}</span>
       <span class="pp-chip">${typeDot(p.type)} ${escH(p.type || '')}</span>
       ${p.owner ? `<span class="pp-chip">אחראי: ${escH(p.owner)}</span>` : ''}
-      <span class="pp-chip">${Number(p.units) || 0} יח' קיימות · ${escH(String(p.newUnits || 0))} חדשות</span>
+    </div>
+    <div class="pp-facts">
+      <div class="pp-fact"><span>יחידות קיימות</span><b>${Number(p.units) || 0}</b></div>
+      <div class="pp-fact"><span>יחידות חדשות</span><b>${escH(String(p.newUnits || 0))}</b></div>
+      <div class="pp-fact"><span>חתימות</span><b class="pct-${tier}">${m.pct}%</b></div>
+      <div class="pp-fact"><span>עו"ד היזם</span><b class="sm">${(() => { const v = projectPros(p)[0].value; return v ? escH(v) : '<i>לא הוזן</i>'; })()}</b></div>
     </div>
     <div class="pp-grid">
       ${sec('חתימות', sigBody, link('עדכון חתימות', `closeQV();openSigHistory(${idx})`, 'admin-only editor-allow') + (bs.length ? link('בניינים', `closeQV();openBuildingsModal(${idx})`) : ''))}
+      ${sec('בעלי מקצוע', prosSectionBody(p), canEditPros() ? link('עריכה', `openProsDialog(${idx})`) : '', 'wide')}
       ${sec('מו"מ על החוזה', negBody, n ? link('למסך המו"מ', `ppGo('negotiation',${idx})`) : '')}
       ${sec('דיירים', tenBody, link('רשימת דיירים', `ppGo('tenants',${idx})`) + (refs.length ? link('שטרם חתמו', `ppGo('refusers',${idx})`) : ''))}
       ${sec('חברת פרויקט', compBody, link(`מסמכים${docsN ? ` (${docsN})` : ''}`, `closeQV();openCompanyDocs(${idx})`))}
       ${sec('הערות אחרונות', notesBody, link('כל ההערות', `closeQV();openNotesPanel(${idx})`))}
     </div>`;
 }
+
+// ══ v114: בעלי מקצוע של פרויקט ════════════════════════════════════════
+// נשמרים בפרויקט עצמו (p.pros). כשיש מו"מ פעיל, ארבעת השדות שמנוהלים במסך המו"מ
+// נלקחים משם ונערכים שם, כדי שלא יהיו שני מקורות. מו"מ בארכיון משמש רק כברירת מחדל.
+const PRO_ROLES = [
+  { k: 'lawyerYazam',         label: 'עו"ד היזם',      neg: true },
+  { k: 'lawyerDayarim',       label: 'עו"ד הדיירים',   neg: true },
+  { k: 'supervisor',          label: 'מפקח הדיירים' },
+  { k: 'organizer',           label: 'מארגן' },
+  { k: 'architect',           label: 'אדריכל' },
+  { k: 'taxConsultant',       label: 'יועץ מס',        neg: true },
+  { k: 'insuranceConsultant', label: 'יועץ ביטוח',     neg: true }
+];
+function projectNegRecords(p) {
+  const list = (typeof negotiations !== 'undefined' && Array.isArray(negotiations)) ? negotiations.filter(x => x && x.projectId === p.projectId) : [];
+  return { active: list.find(x => !x.archived) || null, archived: list.find(x => x.archived) || null };
+}
+// → [{k, label, value, src: 'neg' | 'project' | 'archive' | ''}]
+function projectPros(p) {
+  const { active, archived } = projectNegRecords(p);
+  const own = (p && p.pros && typeof p.pros === 'object') ? p.pros : {};
+  const s = v => (typeof v === 'string' ? v.trim() : '');
+  return PRO_ROLES.map(r => {
+    if (r.neg && active) { const v = s(active[r.k]); if (v) return { ...r, value: v, src: 'neg' }; }
+    if (s(own[r.k])) return { ...r, value: s(own[r.k]), src: 'project' };
+    if (r.neg && archived && s(archived[r.k])) return { ...r, value: s(archived[r.k]), src: 'archive' };
+    return { ...r, value: '', src: '' };
+  });
+}
+function canEditPros() { return ['admin', 'editor', 'lawyer'].includes(currentRole); }
+function prosSectionBody(p) {
+  const rows = projectPros(p), filled = rows.filter(r => r.value).length;
+  const tag = { neg: 'ממסך המו"מ', archive: 'מהמו"מ שהסתיים' };
+  return `<div class="pp-pros">${rows.map(r => `<div class="pp-pro${r.value ? '' : ' empty'}"><span>${r.label}</span><b>${r.value ? escH(r.value) : 'לא הוזן'}</b>${tag[r.src] ? `<i>${tag[r.src]}</i>` : ''}</div>`).join('')}</div>
+    ${filled ? '' : '<div class="pp-muted" style="margin-top:8px">עדיין לא הוזנו בעלי מקצוע לפרויקט הזה.</div>'}`;
+}
+let prosDlgPid = null;
+function openProsDialog(idx) {
+  const p = projects[idx]; if (!p || !canEditPros()) return;
+  if (!canWriteProjects()) { showToast('המערכת בטעינה — נסה שוב בעוד רגע', 'error'); return; }
+  prosDlgPid = p.projectId;
+  const { active } = projectNegRecords(p);
+  document.getElementById('prosDlgTitle').textContent = 'בעלי מקצוע: ' + (p.name || '');
+  document.getElementById('prosDlgFields').innerHTML = projectPros(p).map(r => {
+    const locked = r.src === 'neg';       // managed on the negotiation screen while the negotiation is active
+    return `<label class="pros-f"><span>${r.label}${locked ? ' <i>נערך במסך המו"מ</i>' : ''}</span>
+      <input type="text" maxlength="120" data-pro="${r.k}" value="${escA(r.value)}" ${locked ? 'disabled' : ''} placeholder="${locked ? '' : 'שם / משרד'}"></label>`;
+  }).join('') + (active ? '' : '');
+  document.getElementById('prosDlgOverlay').style.display = 'flex';
+}
+function closeProsDialog() { prosDlgPid = null; const o = document.getElementById('prosDlgOverlay'); if (o) o.style.display = 'none'; }
+async function saveProsDialog() {
+  const pid = prosDlgPid; if (!pid || !canEditPros()) return;
+  const btn = document.getElementById('prosDlgSave'); if (btn.disabled) return;
+  const vals = {};
+  document.querySelectorAll('#prosDlgFields input[data-pro]').forEach(i => { if (!i.disabled) vals[i.getAttribute('data-pro')] = i.value.trim().slice(0, 120); });
+  btn.disabled = true;
+  try {
+    let name = '', changed = [];
+    const res = await commitProjectsChange(cand => {
+      const x = cand.find(q => q.projectId === pid);
+      if (!x) return 'הפרויקט כבר לא קיים — רענן את הדף';
+      name = x.name || '';
+      const next = Object.assign({}, (x.pros && typeof x.pros === 'object') ? x.pros : {});
+      Object.keys(vals).forEach(k => { if ((next[k] || '') !== vals[k]) changed.push(k); if (vals[k]) next[k] = vals[k]; else delete next[k]; });
+      if (!changed.length) return '';        // nothing to save
+      x.pros = next;
+    });
+    if (res.status === 'aborted' && !res.message) { closeProsDialog(); return; }
+    if (res.status !== 'success') { reportCommitFailure(res, 'שמירת בעלי המקצוע נכשלה — לא בוצע שינוי'); return; }
+    closeProsDialog();
+    showToast('בעלי המקצוע עודכנו ✓');
+    try { logActivity(name, 'עדכון', 'בעלי מקצוע', changed.map(k => (PRO_ROLES.find(r => r.k === k) || {}).label).join(', '), ''); } catch (e) {}
+    const i = projects.findIndex(q => q.projectId === pid);
+    if (i >= 0 && document.getElementById('qvOverlay').classList.contains('open')) openProjectQuickView(i);
+  } finally { btn.disabled = false; }
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && prosDlgPid) closeProsDialog(); });
 
 // ── Project Quick-View ────────────────────────────────────────
 function openProjectQuickView(idx) {
@@ -11601,7 +11763,7 @@ async function saveCompaniesEditor() {
 }
 
 // ── App Version Check ─────────────────────────────────────
-const APP_VERSION = 113; // bump on every release
+const APP_VERSION = 114; // bump on every release
 let versionOk = true;
 
 async function checkAppVersion() {
